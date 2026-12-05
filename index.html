@@ -361,20 +361,23 @@
       </div>
 
       <!-- Masaüstü Alt Özet Kartları -->
-      <div class="hidden lg:grid lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 card p-6">
+      <div class="hidden lg:grid lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-5 card p-6 flex flex-col justify-between">
           <div class="flex justify-between items-center mb-4">
             <h3 class="t-primary text-base font-bold">Saklama Yeri Dağılımı</h3>
             <button onclick="switchTab('custody')" class="text-xs text-blue-500 hover:underline font-semibold">Tümü →</button>
           </div>
-          <div id="overviewCustodyPreview" class="space-y-2.5"></div>
+          <div id="overviewCustodyPreview" class="space-y-3 my-auto"></div>
         </div>
-        <div class="lg:col-span-7 card p-6">
+        <div class="lg:col-span-7 card p-6 flex flex-col">
           <div class="flex justify-between items-center mb-4">
-            <h3 class="t-primary text-base font-bold">Yatırım Fonları Özeti</h3>
+            <div>
+              <h3 class="t-primary text-base font-bold">Yatırım Fonları Özeti</h3>
+              <p id="overviewFundsSub" class="t-muted text-xs mt-0.5">6 aktif fon • İş Bankası</p>
+            </div>
             <button onclick="switchTab('funds')" class="text-xs text-blue-500 hover:underline font-semibold">Detaylı Kartlar →</button>
           </div>
-          <div id="overviewFundsPreview" class="grid grid-cols-2 xl:grid-cols-3 gap-3"></div>
+          <div id="overviewFundsPreview" class="flex-1 grid grid-cols-2 xl:grid-cols-3 grid-rows-2 gap-3.5"></div>
         </div>
       </div>
     </section>
@@ -1272,21 +1275,33 @@
         `;
       }).join('');
 
+      const totalFundsTry = data.funds.reduce((s, f) => s + f.marketValue, 0);
+      const totalFundsPnl = data.funds.reduce((s, f) => s + f.pnl, 0);
+      document.getElementById('overviewFundsSub').innerText =
+        `${data.funds.length} aktif fon • Toplam ${formatMoney(totalFundsTry)} (+${formatMoney(totalFundsPnl)})`;
+
       document.getElementById('overviewFundsPreview').innerHTML = data.funds.map(f => `
-        <div class="sub-box rounded-xl p-3.5 flex flex-col justify-between gap-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="t-primary font-bold text-xs">${f.code}</span>
-            <span class="text-[10px] text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded font-semibold tabular-nums">+%${(f.pnlPct * 100).toFixed(2)}</span>
+        <div onclick="switchTab('funds')" class="sub-box rounded-xl p-4 flex flex-col justify-between gap-3 cursor-pointer hover:border-blue-500/50 transition">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="t-primary font-extrabold text-sm">${f.code}</span>
+              <span class="text-[11px] text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-bold tabular-nums">+%${(f.pnlPct * 100).toFixed(2)}</span>
+            </div>
+            <div class="t-muted text-[11px] line-clamp-1 mt-1">${f.name}</div>
           </div>
-          <div class="flex items-end justify-between gap-2 pt-1 border-t b-soft">
-            <span class="t-muted text-[10px] tabular-nums">${formatQty(f.lots, 0)} lot</span>
-            <span class="t-primary font-bold text-xs tabular-nums">${formatMoney(f.marketValue)}</span>
+          <div class="flex items-end justify-between gap-2 pt-2.5 border-t b-soft">
+            <div>
+              <div class="t-muted text-[10px] tabular-nums">${formatQty(f.lots, 0)} lot</div>
+              <div class="t-muted text-[10px] tabular-nums">₺${f.price.toFixed(4)}</div>
+            </div>
+            <div class="text-right">
+              <div class="t-primary font-bold text-sm tabular-nums">${formatMoney(f.marketValue)}</div>
+              <div class="text-[10px] text-emerald-500 font-semibold tabular-nums">+${formatMoney(f.pnl)}</div>
+            </div>
           </div>
         </div>
       `).join('');
 
-      const totalFundsTry = data.funds.reduce((s, f) => s + f.marketValue, 0);
-      const totalFundsPnl = data.funds.reduce((s, f) => s + f.pnl, 0);
       document.getElementById('tab-funds').innerHTML = `
         <div class="card p-4 lg:p-5 flex justify-between items-center">
           <div>
