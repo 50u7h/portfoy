@@ -56,6 +56,10 @@
       --doughnut-border: #ffffff;
     }
 
+    html { font-size: 16.5px; }
+    @media (min-width: 768px) {
+      html { font-size: 16px; }
+    }
     @media (min-width: 1280px) {
       html { font-size: 17.5px; }
     }
@@ -134,7 +138,7 @@
     }
   </script>
 </head>
-<body class="pb-14">
+<body class="pb-16">
   <!-- Giriş / Kurulum Ekranı -->
   <div id="loginView" class="hidden fixed inset-0 z-50 bg-[#0b1120] flex items-center justify-center p-5">
     <div class="bg-[#131c31] border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
@@ -150,20 +154,20 @@
 
       <div class="space-y-3 text-left">
         <div>
-          <label class="text-[11px] font-semibold text-slate-400">Apps Script Web App URL</label>
+          <label class="text-xs font-semibold text-slate-400">Apps Script Web App URL</label>
           <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
-            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-blue-500" />
+            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
         </div>
         <div>
-          <label class="text-[11px] font-semibold text-slate-400">API Erişim Şifresi</label>
+          <label class="text-xs font-semibold text-slate-400">API Erişim Şifresi</label>
           <input id="pinInput" type="password" placeholder="API Şifreniz"
             onkeydown="if(event.key==='Enter') saveCredentials()"
-            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-blue-500" />
+            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
         </div>
       </div>
 
       <p id="loginError" class="hidden text-xs text-rose-400 text-center">Bağlantı kurulamadı veya şifre hatalı.</p>
-      <button onclick="saveCredentials()" class="w-full bg-blue-600 hover:bg-blue-500 py-2.5 rounded-xl font-bold text-sm text-white transition">
+      <button onclick="saveCredentials()" class="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded-xl font-bold text-sm text-white transition">
         Kaydet ve Bağlan
       </button>
     </div>
@@ -171,14 +175,14 @@
 
   <!-- Üst Sabit Header -->
   <header class="app-header sticky top-0 z-30 backdrop-blur">
-    <div class="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 lg:gap-5">
+    <div class="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 py-2.5 lg:py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-5">
       <div class="min-w-0 flex items-center gap-3">
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="t-primary text-base lg:text-xl font-extrabold truncate">Portföy</h1>
-            <span id="currencyBadge" class="text-[10px] lg:text-xs font-extrabold px-2 py-0.5 rounded bg-blue-500/15 text-blue-500 border border-blue-500/30">TRY</span>
+            <h1 class="t-primary text-lg lg:text-xl font-extrabold truncate">Portföy</h1>
+            <span id="currencyBadge" class="text-[11px] lg:text-xs font-extrabold px-2 py-0.5 rounded bg-blue-500/15 text-blue-500 border border-blue-500/30">TRY</span>
           </div>
-          <p id="updatedAt" class="t-muted text-[10px] lg:text-xs truncate">Yükleniyor...</p>
+          <p id="updatedAt" class="t-muted text-[11px] lg:text-xs truncate">Yükleniyor...</p>
         </div>
       </div>
 
@@ -238,17 +242,17 @@
     <!-- Mobil Canlı Kur Şeridi -->
     <div class="lg:hidden border-t b-soft px-3.5 py-1.5">
       <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="sub-box rounded-lg py-1 px-1.5">
-          <div class="t-muted text-[9px] font-semibold">USD / TRY</div>
-          <div id="tk-usd" class="t-primary text-[11px] font-bold tabular-nums">--</div>
+        <div class="sub-box rounded-lg py-1.5 px-1.5">
+          <div class="t-muted text-[10px] font-semibold">USD / TRY</div>
+          <div id="tk-usd" class="t-primary text-xs font-bold tabular-nums mt-0.5">--</div>
         </div>
-        <div class="sub-box rounded-lg py-1 px-1.5">
-          <div class="t-muted text-[9px] font-semibold">EUR / TRY</div>
-          <div id="tk-eur" class="t-primary text-[11px] font-bold tabular-nums">--</div>
+        <div class="sub-box rounded-lg py-1.5 px-1.5">
+          <div class="t-muted text-[10px] font-semibold">EUR / TRY</div>
+          <div id="tk-eur" class="t-primary text-xs font-bold tabular-nums mt-0.5">--</div>
         </div>
-        <div class="sub-box rounded-lg py-1 px-1.5">
-          <div class="t-muted text-[9px] font-semibold">24K GRAM</div>
-          <div id="tk-gold" class="text-[11px] font-bold text-amber-500 tabular-nums">--</div>
+        <div class="sub-box rounded-lg py-1.5 px-1.5">
+          <div class="t-muted text-[10px] font-semibold">24K GRAM</div>
+          <div id="tk-gold" class="text-xs font-bold text-amber-500 tabular-nums mt-0.5">--</div>
         </div>
       </div>
     </div>
@@ -256,8 +260,8 @@
     <!-- Sekme Menüsü -->
     <nav class="border-t b-soft px-3.5 lg:px-8 py-2 lg:py-2.5">
       <div class="w-full max-w-[1720px] mx-auto">
-        <div class="grid grid-cols-5 lg:inline-flex gap-1 sub-box p-1 rounded-xl text-[11px] sm:text-xs lg:text-sm font-bold">
-          <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 lg:px-6 rounded-lg transition text-center">Genel Bakış</button>
+        <div class="grid grid-cols-5 lg:inline-flex gap-1 sub-box p-1 rounded-xl text-xs lg:text-sm font-bold">
+          <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 lg:px-6 rounded-lg transition text-center">Genel</button>
           <button id="nav-funds" onclick="switchTab('funds')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Fonlar</button>
           <button id="nav-assets" onclick="switchTab('assets')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Varlıklar</button>
           <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Saklama</button>
@@ -292,37 +296,37 @@
         <div class="lg:col-span-5 flex items-start justify-between lg:block gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <span class="t-muted text-[11px] lg:text-xs font-semibold uppercase tracking-wider">Toplam Portföy Değeri</span>
+              <span class="t-muted text-xs font-semibold uppercase tracking-wider">Toplam Portföy Değeri</span>
               <span class="hidden lg:inline-block t-secondary sub-box text-[11px] px-2.5 py-0.5 rounded-lg">
                 Baz: 05.12.2026
               </span>
             </div>
-            <div id="totalPrimary" class="t-primary text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mt-1 tabular-nums">₺0,00</div>
-            <div id="totalSecondary" class="text-xs sm:text-sm lg:text-base text-emerald-500 font-semibold mt-1 tabular-nums">$0,00 USD</div>
+            <div id="totalPrimary" class="t-primary text-[32px] leading-tight sm:text-4xl lg:text-4xl font-extrabold tracking-tight mt-1.5 tabular-nums">₺0,00</div>
+            <div id="totalSecondary" class="text-sm sm:text-base text-emerald-500 font-semibold mt-1 tabular-nums">$0,00 USD</div>
           </div>
-          <span class="lg:hidden t-secondary sub-box text-[10px] px-2 py-1 rounded-lg whitespace-nowrap">
+          <span class="lg:hidden t-secondary sub-box text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap">
             Baz: 05.12.2026
           </span>
         </div>
 
         <div class="lg:col-span-7 grid grid-cols-3 gap-2 lg:gap-4 pt-3.5 lg:pt-0 border-t lg:border-t-0 lg:border-l b-soft lg:pl-6">
           <div class="sub-box rounded-xl p-2.5 lg:p-4 min-w-0">
-            <div class="t-muted text-[10px] lg:text-xs font-medium truncate">Günlük Değişim</div>
-            <div id="chg-daily-val" class="t-primary text-xs sm:text-sm lg:text-lg font-bold mt-0.5 lg:mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
-            <div id="chg-daily-pct" class="t-muted text-[11px] lg:text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
-            <div id="chg-daily-sub" class="t-muted text-[10px] mt-0.5 truncate"></div>
+            <div class="t-muted text-[11px] lg:text-xs font-medium truncate">Günlük Değişim</div>
+            <div id="chg-daily-val" class="t-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+            <div id="chg-daily-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+            <div id="chg-daily-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
           </div>
           <div class="sub-box rounded-xl p-2.5 lg:p-4 min-w-0">
-            <div class="t-muted text-[10px] lg:text-xs font-medium truncate">Haftalık Değişim</div>
-            <div id="chg-weekly-val" class="t-primary text-xs sm:text-sm lg:text-lg font-bold mt-0.5 lg:mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
-            <div id="chg-weekly-pct" class="t-muted text-[11px] lg:text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
-            <div id="chg-weekly-sub" class="t-muted text-[10px] mt-0.5 truncate"></div>
+            <div class="t-muted text-[11px] lg:text-xs font-medium truncate">Haftalık Değişim</div>
+            <div id="chg-weekly-val" class="t-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+            <div id="chg-weekly-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+            <div id="chg-weekly-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
           </div>
           <div class="sub-box rounded-xl p-2.5 lg:p-4 min-w-0">
-            <div class="t-muted text-[10px] lg:text-xs font-medium truncate">Aylık Değişim</div>
-            <div id="chg-monthly-val" class="t-primary text-xs sm:text-sm lg:text-lg font-bold mt-0.5 lg:mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
-            <div id="chg-monthly-pct" class="t-muted text-[11px] lg:text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
-            <div id="chg-monthly-sub" class="t-muted text-[10px] mt-0.5 truncate"></div>
+            <div class="t-muted text-[11px] lg:text-xs font-medium truncate">Aylık Değişim</div>
+            <div id="chg-monthly-val" class="t-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+            <div id="chg-monthly-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+            <div id="chg-monthly-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
           </div>
         </div>
       </div>
@@ -332,29 +336,29 @@
     <section id="tab-overview" class="space-y-4 lg:space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
         <div class="lg:col-span-5 card p-4 lg:p-6 flex flex-col justify-between">
-          <h2 class="t-primary text-sm lg:text-base font-bold mb-3">Varlık Dağılımı</h2>
+          <h2 class="t-primary text-base font-bold mb-3">Varlık Dağılımı</h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4 items-center my-auto">
             <div class="h-56 lg:h-64 flex items-center justify-center">
               <canvas id="allocChart"></canvas>
             </div>
-            <div id="allocList" class="space-y-2.5 text-sm"></div>
+            <div id="allocList" class="space-y-2.5"></div>
           </div>
         </div>
 
         <div class="lg:col-span-7 card p-4 lg:p-6 flex flex-col justify-between">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h2 class="t-primary text-sm lg:text-base font-bold">Portföy Gelişim Eğrisi</h2>
-              <p class="t-muted text-[11px] lg:text-xs">05.12.2026 bazlı değişim</p>
+              <h2 class="t-primary text-base font-bold">Portföy Gelişim Eğrisi</h2>
+              <p class="t-muted text-xs">05.12.2026 bazlı değişim</p>
             </div>
-            <div class="inline-flex sub-box p-0.5 rounded-xl text-[11px] lg:text-xs font-semibold">
+            <div class="inline-flex sub-box p-0.5 rounded-xl text-xs font-semibold">
               <button id="rng-1W" onclick="setHistoryRange('1W')" class="range-active px-2.5 lg:px-3 py-1 rounded-lg">1H</button>
               <button id="rng-1M" onclick="setHistoryRange('1M')" class="t-muted px-2.5 lg:px-3 py-1 rounded-lg">1A</button>
               <button id="rng-1Y" onclick="setHistoryRange('1Y')" class="t-muted px-2.5 lg:px-3 py-1 rounded-lg">1Y</button>
               <button id="rng-ALL" onclick="setHistoryRange('ALL')" class="t-muted px-2.5 lg:px-3 py-1 rounded-lg">Tümü</button>
             </div>
           </div>
-          <div class="h-56 lg:h-72">
+          <div class="h-60 lg:h-72">
             <canvas id="histChart"></canvas>
           </div>
         </div>
@@ -389,26 +393,26 @@
     <section id="tab-assets" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
       <div class="card p-4 lg:p-6">
         <div class="flex justify-between items-center mb-3">
-          <h2 class="t-primary text-sm lg:text-base font-bold">Döviz Varlıkları</h2>
-          <span id="fxTotalBadge" class="text-xs font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
+          <h2 class="t-primary text-base font-bold">Döviz Varlıkları</h2>
+          <span id="fxTotalBadge" class="text-xs sm:text-sm font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
         </div>
-        <div id="fxList" class="divide-y b-soft text-sm"></div>
+        <div id="fxList" class="divide-y b-soft"></div>
       </div>
 
       <div class="card p-4 lg:p-6">
         <div class="flex justify-between items-center mb-3">
-          <h2 class="t-primary text-sm lg:text-base font-bold">Altın & Kıymetli Madenler</h2>
-          <span id="goldTotalBadge" class="text-xs font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
+          <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
+          <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
         </div>
-        <div id="goldList" class="divide-y b-soft text-sm"></div>
+        <div id="goldList" class="divide-y b-soft"></div>
       </div>
 
       <div class="card p-4 lg:p-6">
         <div class="flex justify-between items-center mb-3">
-          <h2 class="t-primary text-sm lg:text-base font-bold">Nakit TL Bakiyeleri</h2>
-          <span id="cashTotalBadge" class="text-xs font-bold text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
+          <h2 class="t-primary text-base font-bold">Nakit TL Bakiyeleri</h2>
+          <span id="cashTotalBadge" class="text-xs sm:text-sm font-bold text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
         </div>
-        <div id="cashList" class="divide-y b-soft text-sm"></div>
+        <div id="cashList" class="divide-y b-soft"></div>
       </div>
     </section>
 
@@ -417,14 +421,14 @@
       <div class="card p-4 lg:p-6">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
           <div>
-            <h2 class="t-primary text-sm lg:text-base font-bold">Saklama Yeri Dağılımı</h2>
-            <p class="t-muted text-[11px] lg:text-xs">İçeriğini görmek için ilgili karta tıklayın</p>
+            <h2 class="t-primary text-base font-bold">Saklama Yeri Dağılımı</h2>
+            <p class="t-muted text-xs">İçeriğini görmek için ilgili karta tıklayın</p>
           </div>
-          <button id="toggleZeroCustodyBtn" onclick="toggleZeroCustody()" class="ctrl-btn text-xs px-3 py-1.5 rounded-lg font-semibold transition">
+          <button id="toggleZeroCustodyBtn" onclick="toggleZeroCustody()" class="ctrl-btn text-xs px-3 py-2 rounded-lg font-semibold transition">
             0 Bakiyeleri Göster
           </button>
         </div>
-        <div id="custodyList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5 text-sm"></div>
+        <div id="custodyList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5"></div>
       </div>
     </section>
 
@@ -433,28 +437,28 @@
       <div class="card p-4 lg:p-6 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h2 class="t-primary text-sm lg:text-base font-bold">İşlem & Varlık Kayıtları</h2>
-            <p id="txCountLabel" class="t-muted text-[11px] lg:text-xs">Son kayıtlar</p>
+            <h2 class="t-primary text-base font-bold">İşlem & Varlık Kayıtları</h2>
+            <p id="txCountLabel" class="t-muted text-xs">Son kayıtlar</p>
           </div>
-          <button onclick="openModal()" class="text-xs lg:text-sm bg-blue-600/15 hover:bg-blue-600/25 text-blue-500 border border-blue-500/30 px-3.5 py-1.5 rounded-lg font-semibold transition">
+          <button onclick="openModal()" class="text-xs lg:text-sm bg-blue-600/15 hover:bg-blue-600/25 text-blue-500 border border-blue-500/30 px-3.5 py-2 rounded-lg font-semibold transition">
             + Ekle
           </button>
         </div>
 
         <!-- Filtre & Arama Çubuğu -->
         <div class="flex flex-col sm:flex-row justify-between gap-2.5">
-          <div class="inline-flex flex-wrap sub-box p-1 rounded-xl text-[11px] lg:text-xs font-semibold gap-1">
-            <button id="txf-ALL" onclick="setTxFilter('ALL')" class="range-active px-2.5 py-1 rounded-lg">Tümü</button>
-            <button id="txf-Fon" onclick="setTxFilter('Fon')" class="t-muted px-2.5 py-1 rounded-lg">Fon</button>
-            <button id="txf-Altın" onclick="setTxFilter('Altın')" class="t-muted px-2.5 py-1 rounded-lg">Altın</button>
-            <button id="txf-Döviz" onclick="setTxFilter('Döviz')" class="t-muted px-2.5 py-1 rounded-lg">Döviz</button>
-            <button id="txf-Nakit TL" onclick="setTxFilter('Nakit TL')" class="t-muted px-2.5 py-1 rounded-lg">Nakit TL</button>
+          <div class="inline-flex flex-wrap sub-box p-1 rounded-xl text-xs font-semibold gap-1">
+            <button id="txf-ALL" onclick="setTxFilter('ALL')" class="range-active px-2.5 py-1.5 rounded-lg">Tümü</button>
+            <button id="txf-Fon" onclick="setTxFilter('Fon')" class="t-muted px-2.5 py-1.5 rounded-lg">Fon</button>
+            <button id="txf-Altın" onclick="setTxFilter('Altın')" class="t-muted px-2.5 py-1.5 rounded-lg">Altın</button>
+            <button id="txf-Döviz" onclick="setTxFilter('Döviz')" class="t-muted px-2.5 py-1.5 rounded-lg">Döviz</button>
+            <button id="txf-Nakit TL" onclick="setTxFilter('Nakit TL')" class="t-muted px-2.5 py-1.5 rounded-lg">Nakit TL</button>
           </div>
           <input id="txSearchInput" type="text" oninput="renderTransactions()" placeholder="Kod, varlık adı veya saklama yeri ara..."
-            class="ctrl-btn rounded-xl px-3 py-1.5 text-xs w-full sm:w-64 focus:outline-none focus:border-blue-500" />
+            class="ctrl-btn rounded-xl px-3 py-2 text-xs sm:text-sm w-full sm:w-64 focus:outline-none focus:border-blue-500" />
         </div>
 
-        <div id="txListMobile" class="lg:hidden divide-y b-soft text-sm"></div>
+        <div id="txListMobile" class="lg:hidden divide-y b-soft"></div>
 
         <div class="hidden lg:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
@@ -489,7 +493,7 @@
             <h3 id="cm-title" class="t-primary font-bold text-base lg:text-lg">--</h3>
             <span id="cm-share" class="text-xs font-bold text-blue-500 bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded-lg">%0,0</span>
           </div>
-          <p id="cm-total" class="t-secondary text-xs lg:text-sm font-semibold mt-1 tabular-nums">₺0,00</p>
+          <p id="cm-total" class="t-secondary text-sm font-semibold mt-1 tabular-nums">₺0,00</p>
         </div>
         <button onclick="closeCustodyModal()" class="t-muted hover:t-primary text-2xl leading-none px-1">&times;</button>
       </div>
@@ -498,21 +502,21 @@
   </div>
 
   <!-- Yeni İşlem Modalı -->
-  <div id="txModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start lg:items-center justify-center p-3 pt-10 lg:pt-3">
+  <div id="txModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start lg:items-center justify-center p-3 pt-8 lg:pt-3">
     <div class="card w-full max-w-md lg:max-w-lg p-5 space-y-3.5 max-h-[88vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <h3 class="t-primary font-bold text-base">Yeni İşlem / Bakiye Kaydı</h3>
         <button onclick="closeModal()" class="t-muted hover:t-primary text-2xl leading-none px-1">&times;</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 text-xs">
+      <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm">
         <div>
-          <label class="t-muted text-[11px]">Tarih</label>
-          <input id="f-date" type="date" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2" />
+          <label class="t-muted text-xs">Tarih</label>
+          <input id="f-date" type="date" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
         <div>
-          <label class="t-muted text-[11px]">Varlık Sınıfı</label>
-          <select id="f-class" onchange="onAssetClassChange()" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2">
+          <label class="t-muted text-xs">Varlık Sınıfı</label>
+          <select id="f-class" onchange="onAssetClassChange()" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5">
             <option value="Fon">Fon</option>
             <option value="Altın">Altın</option>
             <option value="Döviz">Döviz</option>
@@ -521,19 +525,19 @@
         </div>
 
         <div class="col-span-2">
-          <label class="t-muted text-[11px]">Hızlı Varlık Seçimi</label>
-          <select id="f-preset" onchange="applyPreset()" class="ctrl-btn w-full mt-1 border-blue-500/40 rounded-lg px-2.5 py-2">
+          <label class="t-muted text-xs">Hızlı Varlık Seçimi</label>
+          <select id="f-preset" onchange="applyPreset()" class="ctrl-btn w-full mt-1 border-blue-500/40 rounded-lg px-2.5 py-2.5">
             <option value="">-- Mevcut varlıktan seç --</option>
           </select>
         </div>
 
         <div>
-          <label class="t-muted text-[11px]">Kod</label>
-          <input id="f-code" oninput="autoSelectCustodyByCode()" placeholder="PPK" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2 uppercase" />
+          <label class="t-muted text-xs">Kod</label>
+          <input id="f-code" oninput="autoSelectCustodyByCode()" placeholder="PPK" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5 uppercase" />
         </div>
         <div>
-          <label class="t-muted text-[11px]">İşlem Türü</label>
-          <select id="f-type" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2">
+          <label class="t-muted text-xs">İşlem Türü</label>
+          <select id="f-type" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5">
             <option>Alış</option>
             <option>Satış</option>
             <option>Mevcut Varlık</option>
@@ -543,22 +547,22 @@
         </div>
 
         <div class="col-span-2">
-          <label class="t-muted text-[11px]">Varlık Adı</label>
-          <input id="f-name" placeholder="QNB Portföy Para Piyasası Fonu" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2" />
+          <label class="t-muted text-xs">Varlık Adı</label>
+          <input id="f-name" placeholder="QNB Portföy Para Piyasası Fonu" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
 
         <div>
-          <label class="t-muted text-[11px]">Miktar / Lot</label>
-          <input id="f-qty" type="number" step="any" placeholder="0" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2" />
+          <label class="t-muted text-xs">Miktar / Lot</label>
+          <input id="f-qty" type="number" step="any" placeholder="0" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
         <div>
-          <label class="t-muted text-[11px]">Birim Maliyet (Fon)</label>
-          <input id="f-price" type="number" step="any" placeholder="Opsiyonel" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2" />
+          <label class="t-muted text-xs">Birim Maliyet (Fon)</label>
+          <input id="f-price" type="number" step="any" placeholder="Opsiyonel" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
 
         <div>
-          <label class="t-muted text-[11px]">Saklama Yeri</label>
-          <select id="f-inst" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2">
+          <label class="t-muted text-xs">Saklama Yeri</label>
+          <select id="f-inst" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5">
             <option>İş Bankası</option>
             <option>Fiziki/Diğer</option>
             <option>Garanti</option>
@@ -570,12 +574,12 @@
           </select>
         </div>
         <div>
-          <label class="t-muted text-[11px]">Not</label>
-          <input id="f-notes" placeholder="Mobil giriş" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2" />
+          <label class="t-muted text-xs">Not</label>
+          <input id="f-notes" placeholder="Mobil giriş" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
       </div>
 
-      <button id="saveBtn" onclick="submitTx()" class="w-full bg-blue-600 hover:bg-blue-500 py-2.5 rounded-xl font-bold text-xs text-white transition">
+      <button id="saveBtn" onclick="submitTx()" class="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded-xl font-bold text-sm text-white transition">
         Tabloya Kaydet
       </button>
     </div>
@@ -717,7 +721,7 @@
 
       const bodyEl = document.getElementById('cm-body');
       if (groups.length === 0) {
-        bodyEl.innerHTML = `<div class="sub-box rounded-xl p-6 text-center t-muted text-xs">Bu saklama yerinde şu an kayıtlı aktif varlık bulunmuyor.</div>`;
+        bodyEl.innerHTML = `<div class="sub-box rounded-xl p-6 text-center t-muted text-sm">Bu saklama yerinde şu an kayıtlı aktif varlık bulunmuyor.</div>`;
       } else {
         bodyEl.innerHTML = groups.map(g => {
           const groupSum = g.items.reduce((s, it) => s + Number(it.value || 0), 0);
@@ -725,16 +729,16 @@
             <div class="sub-box rounded-xl p-3.5 space-y-2.5">
               <div class="flex justify-between items-center border-b b-soft pb-2">
                 <span class="text-xs font-bold uppercase tracking-wider ${g.color}">${g.label}</span>
-                <span class="t-primary text-xs font-bold tabular-nums">${formatMoney(groupSum)}</span>
+                <span class="t-primary text-sm font-bold tabular-nums">${formatMoney(groupSum)}</span>
               </div>
               <div class="divide-y b-soft">
                 ${g.items.map(it => `
                   <div class="py-2 first:pt-0 last:pb-0 flex justify-between items-center gap-3">
                     <div class="min-w-0">
-                      <div class="t-primary font-bold text-xs">${it.title} <span class="t-muted font-normal">• ${it.subtitle}</span></div>
-                      <div class="t-muted text-[11px] mt-0.5">${it.meta}</div>
+                      <div class="t-primary font-bold text-sm">${it.title} <span class="t-muted font-normal text-xs">• ${it.subtitle}</span></div>
+                      <div class="t-muted text-xs mt-0.5">${it.meta}</div>
                     </div>
-                    <div class="t-primary font-bold text-xs whitespace-nowrap tabular-nums shrink-0">${formatMoney(it.value)}</div>
+                    <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(it.value)}</div>
                   </div>
                 `).join('')}
               </div>
@@ -936,14 +940,14 @@
       subEl.innerText = subNote || '';
 
       if (diffTry > 0.01) {
-        valEl.className = 'text-xs sm:text-sm lg:text-lg font-bold text-emerald-500 mt-0.5 lg:mt-1 whitespace-nowrap tabular-nums';
-        pctEl.className = 'text-[11px] lg:text-xs font-semibold text-emerald-500 mt-0.5 whitespace-nowrap tabular-nums';
+        valEl.className = 'text-sm sm:text-base lg:text-lg font-bold text-emerald-500 mt-1 whitespace-nowrap tabular-nums';
+        pctEl.className = 'text-xs font-semibold text-emerald-500 mt-0.5 whitespace-nowrap tabular-nums';
       } else if (diffTry < -0.01) {
-        valEl.className = 'text-xs sm:text-sm lg:text-lg font-bold text-rose-500 mt-0.5 lg:mt-1 whitespace-nowrap tabular-nums';
-        pctEl.className = 'text-[11px] lg:text-xs font-semibold text-rose-500 mt-0.5 whitespace-nowrap tabular-nums';
+        valEl.className = 'text-sm sm:text-base lg:text-lg font-bold text-rose-500 mt-1 whitespace-nowrap tabular-nums';
+        pctEl.className = 'text-xs font-semibold text-rose-500 mt-0.5 whitespace-nowrap tabular-nums';
       } else {
-        valEl.className = 't-primary text-xs sm:text-sm lg:text-lg font-bold mt-0.5 lg:mt-1 whitespace-nowrap tabular-nums';
-        pctEl.className = 't-muted text-[11px] lg:text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums';
+        valEl.className = 't-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums';
+        pctEl.className = 't-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums';
       }
     }
 
@@ -969,8 +973,8 @@
       const monthlyBase = monthlyCandidates.length > 0 ? monthlyCandidates[0].total : firstBasePoint.total;
 
       updateChangeBox('daily', currentTotal - dailyBase, dailyBase, 'Bugün');
-      updateChangeBox('weekly', currentTotal - weeklyBase, weeklyBase, spanDays < 7 ? '05.12 bazından beri' : 'Son 7 gün');
-      updateChangeBox('monthly', currentTotal - monthlyBase, monthlyBase, spanDays < 30 ? '05.12 bazından beri' : 'Son 30 gün');
+      updateChangeBox('weekly', currentTotal - weeklyBase, weeklyBase, spanDays < 7 ? "05.12'den beri" : 'Son 7 gün');
+      updateChangeBox('monthly', currentTotal - monthlyBase, monthlyBase, spanDays < 30 ? "05.12'den beri" : 'Son 30 gün');
     }
 
     function setHistoryRange(range) {
@@ -1067,9 +1071,9 @@
         const safeInst = c.institution.replace(/'/g, "\\'");
         return `
           <div onclick="openCustodyDetail('${safeInst}')" class="sub-box rounded-xl p-4 space-y-2.5 cursor-pointer hover:border-blue-500/60 hover:bg-blue-500/5 transition group">
-            <div class="flex justify-between items-center text-xs sm:text-sm">
+            <div class="flex justify-between items-center text-sm sm:text-base">
               <span class="t-primary font-semibold group-hover:text-blue-400 transition">
-                ${c.institution} <span class="t-muted text-[11px] font-normal">(%${pct})</span>
+                ${c.institution} <span class="t-muted text-xs font-normal">(%${pct})</span>
               </span>
               <span class="t-primary font-bold tabular-nums">${formatMoney(c.value)}</span>
             </div>
@@ -1077,7 +1081,7 @@
               <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${Math.min(100, pct)}%"></div>
             </div>
             <div class="flex justify-end">
-              <span class="text-[10px] text-blue-500/80 group-hover:text-blue-400 font-semibold">Detayları gör →</span>
+              <span class="text-xs text-blue-500/90 group-hover:text-blue-400 font-semibold">Detayları gör →</span>
             </div>
           </div>
         `;
@@ -1090,8 +1094,8 @@
         const btn = document.getElementById('txf-' + k);
         if (btn) {
           btn.className = k === cls
-            ? 'range-active px-2.5 py-1 rounded-lg'
-            : 't-muted px-2.5 py-1 rounded-lg';
+            ? 'range-active px-2.5 py-1.5 rounded-lg'
+            : 't-muted px-2.5 py-1.5 rounded-lg';
         }
       });
       renderTransactions();
@@ -1113,23 +1117,23 @@
       document.getElementById('txCountLabel').innerText = `${filtered.length} kayıt gösteriliyor (toplam ${allTxs.length})`;
 
       document.getElementById('txListMobile').innerHTML = filtered.length === 0
-        ? '<p class="t-muted text-xs py-4 text-center">Eşleşen işlem kaydı bulunamadı.</p>'
+        ? '<p class="t-muted text-sm py-4 text-center">Eşleşen işlem kaydı bulunamadı.</p>'
         : filtered.map(t => `
-          <div class="py-3 flex justify-between items-center gap-3">
+          <div class="py-3.5 flex justify-between items-center gap-3">
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="t-primary font-bold text-xs">${t.code}</span>
-                <span class="sub-box t-secondary text-[10px] px-2 py-0.5 rounded">${t.type}</span>
-                <span class="t-muted text-[10px]">${t.date}</span>
+                <span class="t-primary font-bold text-sm">${t.code}</span>
+                <span class="sub-box t-secondary text-[11px] px-2 py-0.5 rounded">${t.type}</span>
+                <span class="t-muted text-[11px]">${t.date}</span>
               </div>
-              <div class="t-secondary text-[11px] truncate mt-1">${t.name} • ${t.institution}</div>
-              <div class="t-muted text-[10px] mt-0.5">
+              <div class="t-secondary text-xs truncate mt-1">${t.name} • ${t.institution}</div>
+              <div class="t-muted text-xs mt-0.5">
                 Miktar: ${isPrivate ? '•••' : t.qty}
                 ${t.unitPrice && t.unitPrice !== '-' ? ' • Birim: ' + (isPrivate ? '•••' : t.unitPrice) : ''}
                 ${t.notes ? ' • ' + t.notes : ''}
               </div>
             </div>
-            <button onclick="removeTx(${t.rowNum})" class="text-[11px] text-rose-500 border border-rose-500/30 px-3 py-1.5 rounded-lg shrink-0">
+            <button onclick="removeTx(${t.rowNum})" class="text-xs text-rose-500 border border-rose-500/30 px-3 py-1.5 rounded-lg shrink-0">
               Sil
             </button>
           </div>
@@ -1216,15 +1220,15 @@
       const doughnutBorder = getCssVar('--doughnut-border');
 
       document.getElementById('allocList').innerHTML = data.allocation.map((a, idx) => `
-        <div class="sub-box flex items-center justify-between rounded-xl px-3.5 py-2.5">
+        <div class="sub-box flex items-center justify-between rounded-xl px-3.5 py-3">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="w-3 h-3 rounded-full shrink-0" style="background:${ALLOC_COLORS[idx % ALLOC_COLORS.length]}"></span>
             <div class="truncate">
-              <div class="t-primary font-semibold text-xs sm:text-sm truncate">${a.name}</div>
-              <div class="t-muted text-[11px]">%${(a.currentPct * 100).toFixed(2)}</div>
+              <div class="t-primary font-semibold text-sm truncate">${a.name}</div>
+              <div class="t-muted text-xs">%${(a.currentPct * 100).toFixed(2)}</div>
             </div>
           </div>
-          <div class="t-primary font-bold text-xs sm:text-sm whitespace-nowrap tabular-nums ml-2">${formatMoney(a.value)}</div>
+          <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums ml-2">${formatMoney(a.value)}</div>
         </div>
       `).join('');
 
@@ -1305,12 +1309,12 @@
       document.getElementById('tab-funds').innerHTML = `
         <div class="card p-4 lg:p-5 flex justify-between items-center">
           <div>
-            <div class="t-muted text-[11px] lg:text-xs">Toplam Fon Portföyü</div>
-            <div class="t-primary text-base lg:text-2xl font-extrabold mt-0.5 tabular-nums">${formatMoney(totalFundsTry)}</div>
+            <div class="t-muted text-xs">Toplam Fon Portföyü</div>
+            <div class="t-primary text-xl sm:text-2xl font-extrabold mt-0.5 tabular-nums">${formatMoney(totalFundsTry)}</div>
           </div>
           <div class="text-right">
-            <div class="t-muted text-[11px] lg:text-xs">Toplam Net Getiri</div>
-            <div class="text-xs sm:text-sm lg:text-lg font-bold text-emerald-500 mt-0.5 tabular-nums">+${formatMoney(totalFundsPnl)}</div>
+            <div class="t-muted text-xs">Toplam Net Getiri</div>
+            <div class="text-sm sm:text-base lg:text-lg font-bold text-emerald-500 mt-0.5 tabular-nums">+${formatMoney(totalFundsPnl)}</div>
           </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5">
@@ -1318,16 +1322,16 @@
             <div class="card p-4 lg:p-5 flex flex-col justify-between gap-3">
               <div class="flex justify-between items-start gap-2">
                 <div class="min-w-0">
-                  <div class="t-primary font-bold text-sm lg:text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution}</span></div>
-                  <div class="t-muted text-xs line-clamp-1 mt-0.5">${f.name}</div>
+                  <div class="t-primary font-bold text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution}</span></div>
+                  <div class="t-muted text-xs sm:text-sm line-clamp-1 mt-0.5">${f.name}</div>
                 </div>
                 <span class="text-xs font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-lg shrink-0">+%${(f.pnlPct * 100).toFixed(2)}</span>
               </div>
               <div class="pt-3 border-t b-soft flex justify-between items-end">
-                <div class="t-muted text-[11px] lg:text-xs">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
+                <div class="t-muted text-xs">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
                 <div class="text-right">
-                  <div class="t-primary font-bold text-sm lg:text-base tabular-nums">${formatMoney(f.marketValue)}</div>
-                  <div class="text-[11px] lg:text-xs text-emerald-500 font-semibold tabular-nums">+${formatMoney(f.pnl)}</div>
+                  <div class="t-primary font-bold text-base tabular-nums">${formatMoney(f.marketValue)}</div>
+                  <div class="text-xs text-emerald-500 font-semibold tabular-nums">+${formatMoney(f.pnl)}</div>
                 </div>
               </div>
             </div>
@@ -1344,29 +1348,29 @@
       document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
 
       document.getElementById('fxList').innerHTML = data.fx.map(x => `
-        <div class="py-3 flex justify-between items-center gap-2">
+        <div class="py-3.5 flex justify-between items-center gap-2">
           <div class="min-w-0">
-            <div class="t-primary font-bold text-xs sm:text-sm">${x.code} <span class="t-muted text-[11px] font-normal">• ${x.name}</span></div>
-            <div class="t-muted text-[11px] mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
+            <div class="t-primary font-bold text-sm">${x.code} <span class="t-muted text-xs font-normal">• ${x.name}</span></div>
+            <div class="t-muted text-xs mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
           </div>
-          <div class="t-primary font-bold text-xs sm:text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(x.value)}</div>
+          <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(x.value)}</div>
         </div>
       `).join('');
 
       document.getElementById('goldList').innerHTML = data.gold.map(g => `
-        <div class="py-3 flex justify-between items-center gap-2">
+        <div class="py-3.5 flex justify-between items-center gap-2">
           <div class="min-w-0">
-            <div class="t-primary font-bold text-xs sm:text-sm">${g.code} <span class="t-muted text-[11px] font-normal">• ${g.name}</span></div>
-            <div class="t-muted text-[11px] mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+            <div class="t-primary font-bold text-sm">${g.code} <span class="t-muted text-xs font-normal">• ${g.name}</span></div>
+            <div class="t-muted text-xs mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
           </div>
-          <div class="t-primary font-bold text-xs sm:text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(g.value)}</div>
+          <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(g.value)}</div>
         </div>
       `).join('');
 
       document.getElementById('cashList').innerHTML = (data.cash || []).map(c => `
-        <div class="py-3 flex justify-between items-center">
-          <span class="t-secondary font-medium text-xs sm:text-sm">${c.institution}</span>
-          <span class="t-primary font-bold text-xs sm:text-sm tabular-nums">${formatMoney(c.amount)}</span>
+        <div class="py-3.5 flex justify-between items-center">
+          <span class="t-secondary font-medium text-sm">${c.institution}</span>
+          <span class="t-primary font-bold text-sm tabular-nums">${formatMoney(c.amount)}</span>
         </div>
       `).join('');
 
