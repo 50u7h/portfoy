@@ -11,48 +11,12 @@
   <title>Portföy Yönetimi</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script>
-    // Android / Samsung Browser / Chrome için Gömülü PWA Manifest & Service Worker
-    (function setupPWA() {
-      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0b1120"/><rect x="36" y="36" width="440" height="440" rx="90" fill="#131c31" stroke="#2563eb" stroke-width="16"/><path d="M130 330 L215 245 L275 290 L382 175" fill="none" stroke="#3b82f6" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382" cy="175" r="22" fill="#10b981"/></svg>`;
-      const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
-
-      const linkIcon = document.createElement('link');
-      linkIcon.rel = 'apple-touch-icon';
-      linkIcon.href = iconUrl;
-      document.head.appendChild(linkIcon);
-
-      const manifest = {
-        name: 'Portföy Yönetimi',
-        short_name: 'Portföy',
-        start_url: location.href.split('#')[0],
-        scope: location.origin + location.pathname.replace(/[^/]*$/, ''),
-        display: 'standalone',
-        orientation: 'portrait-primary',
-        background_color: '#0b1120',
-        theme_color: '#0b1120',
-        icons: [
-          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
-        ]
-      };
-      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-      const manifestLink = document.createElement('link');
-      manifestLink.rel = 'manifest';
-      manifestLink.href = URL.createObjectURL(manifestBlob);
-      document.head.appendChild(manifestLink);
-
-      if ('serviceWorker' in navigator) {
-        const swCode = `
-          self.addEventListener('install', e => self.skipWaiting());
-          self.addEventListener('activate', e => self.clients.claim());
-          self.addEventListener('fetch', e => {});
-        `;
-        const swBlob = new Blob([swCode], { type: 'application/javascript' });
-        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-      }
-    })();
-  </script>
+  <link rel="manifest" href="./manifest.json" />
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+</script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     body {
