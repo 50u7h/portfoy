@@ -130,7 +130,6 @@
     }
   </style>
   <script>
-    // Sayfa yüklenmeden önce temayı uygula (titremeyi önler)
     if (localStorage.getItem('pf_theme') === 'light') {
       document.documentElement.classList.add('light');
     }
@@ -418,7 +417,7 @@
       </div>
     </section>
 
-    <!-- 5. Son İşlemler Sekmesi (Mobilde Liste, Web'de Tam Genişlik Tablo) -->
+    <!-- 5. Son İşlemler Sekmesi -->
     <section id="tab-history" class="hidden">
       <div class="card p-4 lg:p-6">
         <div class="flex justify-between items-center mb-4">
@@ -431,10 +430,8 @@
           </button>
         </div>
 
-        <!-- Mobil Görünüm -->
         <div id="txListMobile" class="lg:hidden divide-y b-soft text-sm"></div>
 
-        <!-- Masaüstü Tablo Görünümü -->
         <div class="hidden lg:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
             <thead>
@@ -570,6 +567,48 @@
       localStorage.setItem('pf_theme', isLight ? 'light' : 'dark');
       updateThemeIcons();
       if (appData) render(appData);
+    }
+
+    function computeExactCustody(data) {
+      const map = {
+        'İş Bankası': 0,
+        'Fiziki/Diğer': 0
+      };
+
+      const add = (inst, val) => {
+        const key = (inst && String(inst).trim()) ? String(inst).trim() : 'Fiziki/Diğer';
+        map[key] = (map[key] || 0) + (Number(val) || 0);
+      };
+
+      // 1. Fonların hepsi İş Bankası'nda
+      (data.funds || []).forEach(f => add('İş Bankası', f.marketValue));
+
+      // 2. Altınların hepsi fiziki olarak elde
+      (data.gold || []).forEach(g => add('Fiziki/Diğer', g.value));
+
+      // 3. Dolar ve Euro İş Bankası'nda, diğer dövizler fiziki olarak elde
+      (data.fx || []).forEach(x => {
+        const code = String(x.code || '').trim().toUpperCase();
+        add((code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer', x.value);
+      });
+
+      // 4. Nakit TL ilgili kurumlarda
+      (data.cash || []).forEach(c => add(c.institution, c.amount));
+
+      (data.custody || []).forEach(c => {
+        if (c.institution && !(c.institution in map)) {
+          map[c.institution] = 0;
+        }
+      });
+
+      const total = Object.values(map).reduce((a, b) => a + b, 0);
+      return Object.keys(map)
+        .map(inst => ({
+          institution: inst,
+          value: map[inst],
+          share: total > 0 ? map[inst] / total : 0
+        }))
+        .sort((a, b) => b.value - a.value);
     }
 
     async function callApi(paramsObj) {
@@ -858,7 +897,10 @@
     }
 
     function render(data) {
+      data.custody = computeExactCustody(data);
+      (data.funds || []).forEach(f => { f.institution = 'İş Bankası'; });
       appData = data;
+
       document.getElementById('skeletonView').classList.add('hidden');
       document.getElementById('mainView').classList.remove('hidden');
 
