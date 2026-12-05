@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Portföy" />
+  <title>Portföy Yönetimi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .card {
+      background: #131c31;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.4);
+    }
+    .tab-btn-active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+    .range-active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.9; }
+    }
+    .skeleton {
+      background: #1e293b;
+      border-radius: 12px;
+      animation: pulseGlow 1.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="pb-12">
+  <!-- Giriş / Kurulum Ekranı (Veriler sadece cihazda tutulur) -->
+  <div id="loginView" class="hidden fixed inset-0 z-50 bg-[#0b1120] flex items-center justify-center p-5">
+    <div class="card w-full max-w-sm p-6 space-y-4">
+      <div class="text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-white">Portföy Bağlantısı</h2>
+        <p class="text-xs text-slate-400 mt-1">Bilgiler yalnızca bu cihazın tarayıcısına kaydedilir.</p>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400">Apps Script Web App URL</label>
+          <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-400">API Erişim Şifresi</label>
+          <input id="pinInput" type="password" placeholder="API Şifreniz"
+            onkeydown="if(event.key==='Enter') saveCredentials()"
+            class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <p id="loginError" class="hidden text-xs text-rose-400 text-center">Bağlantı kurulamadı veya şifre hatalı.</p>
+      <button onclick="saveCredentials()" class="w-full bg-blue-600 hover:bg-blue-500 py-2.5 rounded-xl font-bold text-sm text-white transition">
+        Kaydet ve Bağlan
+      </button>
+    </div>
+  </div>
+
+  <!-- Üst Sabit Header + Ticker + Navigasyon -->
+  <header class="sticky top-0 z-30 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-3xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-base font-bold text-white truncate">Portföy</h1>
+          <span id="currencyBadge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">TRY</span>
+        </div>
+        <p id="updatedAt" class="text-[10px] text-slate-400 truncate">Yükleniyor...</p>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="toggleCurrency()" class="h-9 px-2.5 rounded-xl bg-slate-800/90 active:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 whitespace-nowrap">
+          ₺ / $
+        </button>
+
+        <button onclick="togglePrivacy()" class="h-9 w-9 flex items-center justify-center rounded-xl bg-slate-800/90 active:bg-slate-700 border border-slate-700 text-slate-200">
+          <svg id="eyeOpenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+          <svg id="eyeClosedIcon" class="w-4 h-4 hidden text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+          </svg>
+        </button>
+
+        <button onclick="refreshData()" class="h-9 w-9 flex items-center justify-center rounded-xl bg-slate-800/90 active:bg-slate-700 border border-slate-700 text-slate-200">
+          <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <button onclick="openModal()" class="h-9 px-3 rounded-xl bg-blue-600 active:bg-blue-500 text-white text-xs font-bold whitespace-nowrap shadow-md shadow-blue-600/25">
+          + İşlem
+        </button>
+      </div>
+    </div>
+
+    <!-- Canlı Kur Şeridi -->
+    <div class="bg-slate-900/95 border-t border-slate-800/80 px-3.5 py-1.5">
+      <div class="max-w-3xl mx-auto grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-950/60 rounded-lg py-1 px-1.5 border border-slate-800/70">
+          <div class="text-[9px] text-slate-400 font-semibold">USD / TRY</div>
+          <div id="tk-usd" class="text-[11px] font-bold text-white tabular-nums">--</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-lg py-1 px-1.5 border border-slate-800/70">
+          <div class="text-[9px] text-slate-400 font-semibold">EUR / TRY</div>
+          <div id="tk-eur" class="text-[11px] font-bold text-white tabular-nums">--</div>
+        </div>
+        <div class="bg-slate-950/60 rounded-lg py-1 px-1.5 border border-slate-800/70">
+          <div class="text-[9px] text-slate-400 font-semibold">24K GRAM</div>
+          <div id="tk-gold" class="text-[11px] font-bold text-amber-400 tabular-nums">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5 Sekmeli Menü -->
+    <nav class="bg-[#0b1120] border-t border-slate-800/80 px-3.5 py-2">
+      <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1 bg-[#131c31] border border-slate-800 p-1 rounded-xl text-[11px] sm:text-xs font-bold">
+        <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 rounded-lg transition text-center">Özet</button>
+        <button id="nav-funds" onclick="switchTab('funds')" class="py-2 rounded-lg text-slate-400 hover:text-white transition text-center">Fonlar</button>
+        <button id="nav-assets" onclick="switchTab('assets')" class="py-2 rounded-lg text-slate-400 hover:text-white transition text-center">Varlıklar</button>
+        <button id="nav-custody" onclick="switchTab('custody')" class="py-2 rounded-lg text-slate-400 hover:text-white transition text-center">Kurumlar</button>
+        <button id="nav-history" onclick="switchTab('history')" class="py-2 rounded-lg text-slate-400 hover:text-white transition text-center">İşlemler</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Skeleton Yükleme -->
+  <div id="skeletonView" class="max-w-3xl mx-auto px-3.5 pt-4 space-y-4">
+    <div class="card p-4 space-y-3">
+      <div class="skeleton h-3.5 w-32"></div>
+      <div class="skeleton h-9 w-56"></div>
+      <div class="grid grid-cols-3 gap-2 pt-2">
+        <div class="skeleton h-16"></div>
+        <div class="skeleton h-16"></div>
+        <div class="skeleton h-16"></div>
+      </div>
+    </div>
+    <div class="card p-4 space-y-3">
+      <div class="skeleton h-4 w-36"></div>
+      <div class="skeleton h-56 w-full"></div>
+    </div>
+  </div>
+
+  <!-- Ana İçerik -->
+  <main id="mainView" class="hidden max-w-3xl mx-auto px-3.5 pt-4 space-y-4">
+    <div class="card p-4 bg-gradient-to-br from-[#16223b] via-[#131c31] to-[#0f172a]">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Toplam Portföy Değeri</div>
+          <div id="totalPrimary" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-0.5 tabular-nums">₺0,00</div>
+          <div id="totalSecondary" class="text-xs sm:text-sm text-emerald-400 font-semibold mt-0.5 tabular-nums">$0,00 USD</div>
+        </div>
+        <span class="text-[10px] text-slate-300 bg-slate-900/80 border border-slate-800 px-2 py-1 rounded-lg whitespace-nowrap">
+          Baz: 05.12.2026
+        </span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mt-3.5 pt-3.5 border-t border-slate-800/80">
+        <div class="bg-slate-900/70 border border-slate-800/80 rounded-xl p-2.5 min-w-0">
+          <div class="text-[10px] text-slate-400 font-medium truncate">Günlük</div>
+          <div id="chg-daily-val" class="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 whitespace-nowrap tabular-nums">₺0,00</div>
+          <div id="chg-daily-pct" class="text-[11px] font-semibold text-slate-400 mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800/80 rounded-xl p-2.5 min-w-0">
+          <div class="text-[10px] text-slate-400 font-medium truncate">Haftalık</div>
+          <div id="chg-weekly-val" class="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 whitespace-nowrap tabular-nums">₺0,00</div>
+          <div id="chg-weekly-pct" class="text-[11px] font-semibold text-slate-400 mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800/80 rounded-xl p-2.5 min-w-0">
+          <div class="text-[10px] text-slate-400 font-medium truncate">Aylık</div>
+          <div id="chg-monthly-val" class="text-xs sm:text-sm font-bold text-slate-200 mt-0.5 whitespace-nowrap tabular-nums">₺0,00</div>
+          <div id="chg-monthly-pct" class="text-[11px] font-semibold text-slate-400 mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+        </div>
+      </div>
+    </div>
+
+    <section id="tab-overview" class="space-y-4">
+      <div class="card p-4">
+        <h2 class="text-sm font-bold text-white mb-3">Varlık Dağılımı</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+          <div class="h-56 flex items-center justify-center">
+            <canvas id="allocChart"></canvas>
+          </div>
+          <div id="allocList" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Portföy Gelişim Eğrisi</h2>
+            <p class="text-[11px] text-slate-400">05.12.2026 bazlı değişim</p>
+          </div>
+          <div class="inline-flex bg-slate-900 border border-slate-800 p-0.5 rounded-xl text-[11px] font-semibold">
+            <button id="rng-1W" onclick="setHistoryRange('1W')" class="range-active px-2.5 py-1 rounded-lg">1H</button>
+            <button id="rng-1M" onclick="setHistoryRange('1M')" class="px-2.5 py-1 rounded-lg text-slate-400">1A</button>
+            <button id="rng-1Y" onclick="setHistoryRange('1Y')" class="px-2.5 py-1 rounded-lg text-slate-400">1Y</button>
+            <button id="rng-ALL" onclick="setHistoryRange('ALL')" class="px-2.5 py-1 rounded-lg text-slate-400">Tümü</button>
+          </div>
+        </div>
+        <div class="h-56">
+          <canvas id="histChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-funds" class="hidden space-y-2.5"></section>
+
+    <section id="tab-assets" class="hidden space-y-3.5">
+      <div class="card p-4">
+        <div class="flex justify-between items-center mb-2.5">
+          <h2 class="text-sm font-bold text-white">Döviz Varlıkları</h2>
+          <span id="fxTotalBadge" class="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-lg tabular-nums">₺0,00</span>
+        </div>
+        <div id="fxList" class="divide-y divide-slate-800/80 text-sm"></div>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex justify-between items-center mb-2.5">
+          <h2 class="text-sm font-bold text-white">Altın & Kıymetli Madenler</h2>
+          <span id="goldTotalBadge" class="text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg tabular-nums">₺0,00</span>
+        </div>
+        <div id="goldList" class="divide-y divide-slate-800/80 text-sm"></div>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex justify-between items-center mb-2.5">
+          <h2 class="text-sm font-bold text-white">Nakit TL Bakiyeleri</h2>
+          <span id="cashTotalBadge" class="text-xs font-bold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-lg tabular-nums">₺0,00</span>
+        </div>
+        <div id="cashList" class="divide-y divide-slate-800/80 text-sm"></div>
+      </div>
+    </section>
+
+    <section id="tab-custody" class="hidden">
+      <div class="card p-4">
+        <h2 class="text-sm font-bold text-white mb-3.5">Kurum / Platform Dağılımı</h2>
+        <div id="custodyList" class="space-y-3.5 text-sm"></div>
+      </div>
+    </section>
+
+    <section id="tab-history" class="hidden">
+      <div class="card p-4">
+        <div class="flex justify-between items-center mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">İşlem & Varlık Kayıtları</h2>
+            <p class="text-[11px] text-slate-400">Son 30 tablo satırı</p>
+          </div>
+          <button onclick="openModal()" class="text-xs bg-blue-600/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-lg font-semibold">
+            + Ekle
+          </button>
+        </div>
+        <div id="txList" class="divide-y divide-slate-800/80 text-sm"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Yeni İşlem Modalı -->
+  <div id="txModal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-start justify-center p-3 pt-10">
+    <div class="card w-full max-w-md p-4 space-y-3 bg-[#0f172a] border-slate-700 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-sm text-white">Yeni İşlem / Bakiye Kaydı</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <label class="text-[11px] text-slate-400">Tarih</label>
+          <input id="f-date" type="date" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Varlık Sınıfı</label>
+          <select id="f-class" onchange="populatePresetSelect()" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white">
+            <option value="Fon">Fon</option>
+            <option value="Altın">Altın</option>
+            <option value="Döviz">Döviz</option>
+            <option value="Nakit TL">Nakit TL</option>
+          </select>
+        </div>
+
+        <div class="col-span-2">
+          <label class="text-[11px] text-slate-400">Hızlı Varlık Seçimi</label>
+          <select id="f-preset" onchange="applyPreset()" class="w-full mt-1 bg-slate-800 border border-blue-500/40 rounded-lg px-2 py-2 text-white">
+            <option value="">-- Mevcut varlıktan seç --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400">Kod</label>
+          <input id="f-code" placeholder="PPK" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white uppercase" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">İşlem Türü</label>
+          <select id="f-type" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white">
+            <option>Alış</option>
+            <option>Satış</option>
+            <option>Mevcut Varlık</option>
+            <option>Nakit Girişi</option>
+            <option>Nakit Çıkışı</option>
+          </select>
+        </div>
+
+        <div class="col-span-2">
+          <label class="text-[11px] text-slate-400">Varlık Adı</label>
+          <input id="f-name" placeholder="QNB Portföy Para Piyasası Fonu" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400">Miktar / Lot</label>
+          <input id="f-qty" type="number" step="any" placeholder="0" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Birim Maliyet (Fon)</label>
+          <input id="f-price" type="number" step="any" placeholder="Opsiyonel" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+
+        <div>
+          <label class="text-[11px] text-slate-400">Kurum</label>
+          <select id="f-inst" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white">
+            <option>İş Bankası</option>
+            <option>Garanti</option>
+            <option>Kuveyt Türk</option>
+            <option>Midas</option>
+            <option>Paycell</option>
+            <option>İyzico</option>
+            <option>TK</option>
+            <option>Fiziki/Diğer</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Not</label>
+          <input id="f-notes" placeholder="Mobil giriş" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+      </div>
+
+      <button id="saveBtn" onclick="submitTx()" class="w-full bg-blue-600 active:bg-blue-500 py-2.5 rounded-xl font-bold text-xs text-white transition">
+        Tabloya Kaydet
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const BASE_DATE = new Date(2026, 11, 5, 0, 0, 0);
+    const ALLOC_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6'];
+
+    let scriptUrl = localStorage.getItem('pf_script_url') || '';
+    let apiToken = localStorage.getItem('pf_api_token') || '';
+    let appData = null;
+    let displayCurrency = localStorage.getItem('pf_currency') || 'TRY';
+    let isPrivate = localStorage.getItem('pf_privacy') === 'true';
+    let currentRange = '1W';
+    let allocChartObj = null;
+    let histChartObj = null;
+    let cleanHistorySeries = [];
+
+    async function callApi(paramsObj) {
+      const url = new URL(scriptUrl);
+      url.searchParams.set('token', apiToken);
+      Object.keys(paramsObj || {}).forEach(k => url.searchParams.set(k, paramsObj[k]));
+      const resp = await fetch(url.toString(), { redirect: 'follow' });
+      const data = await resp.json();
+      if (data && data.error === 'UNAUTHORIZED') {
+        localStorage.removeItem('pf_api_token');
+        apiToken = '';
+        showLogin(true);
+        throw new Error('Unauthorized');
+      }
+      return data;
+    }
+
+    function showLogin(hasError) {
+      document.getElementById('urlInput').value = scriptUrl;
+      document.getElementById('loginError').classList.toggle('hidden', !hasError);
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+
+    function saveCredentials() {
+      const u = document.getElementById('urlInput').value.trim();
+      const t = document.getElementById('pinInput').value.trim();
+      if (!u || !t) return;
+      scriptUrl = u;
+      apiToken = t;
+      localStorage.setItem('pf_script_url', u);
+      localStorage.setItem('pf_api_token', t);
+      document.getElementById('loginError').classList.add('hidden');
+      document.getElementById('loginView').classList.add('hidden');
+      loadInitial();
+    }
+
+    async function loadInitial() {
+      if (!scriptUrl || !apiToken) {
+        showLogin(false);
+        return;
+      }
+      try {
+        const res = await callApi({ action: 'get' });
+        render(res);
+      } catch (e) {
+        showLogin(true);
+      }
+    }
+
+    function formatMoney(tryAmount, forceCurrency) {
+      if (isPrivate) return '••••••';
+      const cur = forceCurrency || displayCurrency;
+      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 50.95;
+      if (cur === 'USD') {
+        const usdVal = Number(tryAmount || 0) / usdRate;
+        return '$' + usdVal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      return '₺' + Number(tryAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatQty(val, decimals = 2) {
+      if (isPrivate) return '•••';
+      return Number(val || 0).toLocaleString('tr-TR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function toggleCurrency() {
+      displayCurrency = displayCurrency === 'TRY' ? 'USD' : 'TRY';
+      localStorage.setItem('pf_currency', displayCurrency);
+      if (appData) render(appData);
+    }
+
+    function togglePrivacy() {
+      isPrivate = !isPrivate;
+      localStorage.setItem('pf_privacy', String(isPrivate));
+      document.getElementById('eyeOpenIcon').classList.toggle('hidden', isPrivate);
+      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !isPrivate);
+      if (appData) render(appData);
+    }
+
+    async function refreshData() {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('animate-spin');
+      try {
+        const res = await callApi({ action: 'get' });
+        render(res);
+      } finally {
+        icon.classList.remove('animate-spin');
+      }
+    }
+
+    function switchTab(t) {
+      ['overview', 'funds', 'assets', 'custody', 'history'].forEach(k => {
+        document.getElementById('tab-' + k).classList.toggle('hidden', k !== t);
+        const navBtn = document.getElementById('nav-' + k);
+        navBtn.className = k === t
+          ? 'tab-btn-active py-2 rounded-lg transition text-center'
+          : 'py-2 rounded-lg text-slate-400 hover:text-white transition text-center';
+      });
+    }
+
+    function openModal() {
+      document.getElementById('f-date').valueAsDate = new Date();
+      populatePresetSelect();
+      document.getElementById('txModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('txModal').classList.add('hidden');
+    }
+
+    function populatePresetSelect() {
+      const cls = document.getElementById('f-class').value;
+      const sel = document.getElementById('f-preset');
+      let opts = '<option value="">-- Mevcut varlıktan hızlı seç --</option>';
+
+      if (appData) {
+        if (cls === 'Fon') {
+          appData.funds.forEach(f => {
+            opts += `<option value="${f.code}|${f.name}|${f.price}">${f.code} — ${f.name}</option>`;
+          });
+        } else if (cls === 'Altın') {
+          appData.gold.forEach(g => {
+            opts += `<option value="${g.code}|${g.name}|">${g.code} — ${g.name}</option>`;
+          });
+        } else if (cls === 'Döviz') {
+          appData.fx.forEach(x => {
+            opts += `<option value="${x.code}|${x.name}|">${x.code} — ${x.name}</option>`;
+          });
+        } else if (cls === 'Nakit TL') {
+          opts += `<option value="TL|Nakit Türk Lirası|">TL — Nakit Türk Lirası</option>`;
+        }
+      }
+      sel.innerHTML = opts;
+    }
+
+    function applyPreset() {
+      const val = document.getElementById('f-preset').value;
+      if (!val) return;
+      const [code, name, price] = val.split('|');
+      document.getElementById('f-code').value = code || '';
+      document.getElementById('f-name').value = name || '';
+      document.getElementById('f-price').value = price || '';
+      document.getElementById('f-type').value = document.getElementById('f-class').value === 'Fon' ? 'Alış' : 'Mevcut Varlık';
+    }
+
+    function parseHistDate(str) {
+      const m = String(str || '').match(/(\d{2})\.(\d{2})(?:\.(\d{4}))?(?:\s+(\d{2}):(\d{2}))?/);
+      if (!m) return null;
+      return new Date(
+        m[3] ? parseInt(m[3], 10) : 2026,
+        parseInt(m[2], 10) - 1,
+        parseInt(m[1], 10),
+        m[4] ? parseInt(m[4], 10) : 12,
+        m[5] ? parseInt(m[5], 10) : 0
+      );
+    }
+
+    function updateChangeBox(prefix, diffTry, baseTry) {
+      const valEl = document.getElementById('chg-' + prefix + '-val');
+      const pctEl = document.getElementById('chg-' + prefix + '-pct');
+      const pct = baseTry > 0 ? (diffTry / baseTry) * 100 : 0;
+      const sign = diffTry > 0.01 ? '+' : (diffTry < -0.01 ? '-' : '');
+      const absDiff = Math.abs(diffTry);
+
+      valEl.innerText = isPrivate ? '••••••' : (sign + formatMoney(absDiff));
+      pctEl.innerText = sign + '%' + Math.abs(pct).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      if (diffTry > 0.01) {
+        valEl.className = 'text-xs sm:text-sm font-bold text-emerald-400 mt-0.5 whitespace-nowrap tabular-nums';
+        pctEl.className = 'text-[11px] font-semibold text-emerald-400 mt-0.5 whitespace-nowrap tabular-nums';
+      } else if (diffTry < -0.01) {
+        valEl.className = 'text-xs sm:text-sm font-bold text-rose-400 mt-0.5 whitespace-nowrap tabular-nums';
+        pctEl.className = 'text-[11px] font-semibold text-rose-400 mt-0.5 whitespace-nowrap tabular-nums';
+      } else {
+        valEl.className = 'text-xs sm:text-sm font-bold text-slate-200 mt-0.5 whitespace-nowrap tabular-nums';
+        pctEl.className = 'text-[11px] font-semibold text-slate-400 mt-0.5 whitespace-nowrap tabular-nums';
+      }
+    }
+
+    function computePeriodChanges(currentTotal, series) {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+      const weekAgo = new Date(now.getTime() - 7 * 86400000);
+      const monthAgo = new Date(now.getTime() - 30 * 86400000);
+
+      const firstBasePoint = series.length > 0 ? series[0].total : currentTotal;
+      const todayPoints = series.filter(p => p.dt >= startOfToday);
+      const beforeTodayPoints = series.filter(p => p.dt < startOfToday);
+      const dailyBase = beforeTodayPoints.length > 0
+        ? beforeTodayPoints[beforeTodayPoints.length - 1].total
+        : (todayPoints.length > 0 ? todayPoints[0].total : currentTotal);
+
+      const weeklyCandidates = series.filter(p => p.dt >= weekAgo);
+      const weeklyBase = weeklyCandidates.length > 0 ? weeklyCandidates[0].total : firstBasePoint;
+
+      const monthlyCandidates = series.filter(p => p.dt >= monthAgo);
+      const monthlyBase = monthlyCandidates.length > 0 ? monthlyCandidates[0].total : firstBasePoint;
+
+      updateChangeBox('daily', currentTotal - dailyBase, dailyBase);
+      updateChangeBox('weekly', currentTotal - weeklyBase, weeklyBase);
+      updateChangeBox('monthly', currentTotal - monthlyBase, monthlyBase);
+    }
+
+    function setHistoryRange(range) {
+      currentRange = range;
+      ['1W', '1M', '1Y', 'ALL'].forEach(r => {
+        const btn = document.getElementById('rng-' + r);
+        btn.className = r === range
+          ? 'range-active px-2.5 py-1 rounded-lg'
+          : 'px-2.5 py-1 rounded-lg text-slate-400';
+      });
+      renderHistoryChart();
+    }
+
+    function renderHistoryChart() {
+      const now = new Date();
+      let cutoff = BASE_DATE;
+      if (currentRange === '1W') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 7 * 86400000));
+      else if (currentRange === '1M') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 30 * 86400000));
+      else if (currentRange === '1Y') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 365 * 86400000));
+
+      const filtered = cleanHistorySeries.filter(p => p.dt >= cutoff);
+      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 50.95;
+
+      if (histChartObj) histChartObj.destroy();
+      const ctx = document.getElementById('histChart').getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 220);
+      gradient.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
+      gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+      histChartObj = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: filtered.map(h => h.label),
+          datasets: [{
+            label: displayCurrency === 'USD' ? 'USD' : 'TRY',
+            data: filtered.map(h => displayCurrency === 'USD' ? (h.total / usdRate) : h.total),
+            borderColor: '#3b82f6',
+            backgroundColor: gradient,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.3,
+            pointRadius: filtered.length <= 15 ? 3 : 0,
+            pointHoverRadius: 5,
+            pointBackgroundColor: '#60a5fa'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: c => {
+                  if (isPrivate) return ' ••••••';
+                  const prefix = displayCurrency === 'USD' ? '$' : '₺';
+                  return ' ' + prefix + Number(c.parsed.y).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#94a3b8', maxTicksLimit: 5, font: { size: 10 } }
+            },
+            y: {
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 10 },
+                callback: v => {
+                  if (isPrivate) return '•••';
+                  if (displayCurrency === 'USD') return '$' + (v / 1000).toFixed(1) + 'K';
+                  return '₺' + (v / 1000000).toFixed(2) + 'M';
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function render(data) {
+      appData = data;
+      document.getElementById('skeletonView').classList.add('hidden');
+      document.getElementById('mainView').classList.remove('hidden');
+
+      document.getElementById('eyeOpenIcon').classList.toggle('hidden', isPrivate);
+      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !isPrivate);
+      document.getElementById('currencyBadge').innerText = displayCurrency;
+      document.getElementById('updatedAt').innerText = data.updatedAt;
+
+      document.getElementById('tk-usd').innerText = '₺' + Number(data.ticker.usd).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      document.getElementById('tk-eur').innerText = '₺' + Number(data.ticker.eur).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      document.getElementById('tk-gold').innerText = '₺' + Number(data.ticker.gram24).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      if (displayCurrency === 'TRY') {
+        document.getElementById('totalPrimary').innerText = formatMoney(data.totalValue, 'TRY');
+        document.getElementById('totalSecondary').innerText = formatMoney(data.totalValue, 'USD') + ' USD';
+      } else {
+        document.getElementById('totalPrimary').innerText = formatMoney(data.totalValue, 'USD');
+        document.getElementById('totalSecondary').innerText = formatMoney(data.totalValue, 'TRY') + ' TRY';
+      }
+
+      cleanHistorySeries = (data.history || [])
+        .map(h => {
+          const dt = parseHistDate(h.date);
+          const shortLabel = dt
+            ? String(dt.getDate()).padStart(2, '0') + '.' + String(dt.getMonth() + 1).padStart(2, '0') + ' ' +
+              String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0')
+            : h.date;
+          return { dt: dt, label: shortLabel, total: Number(h.total) || 0 };
+        })
+        .filter(p => p.dt && p.dt >= BASE_DATE && p.total > 500000);
+
+      if (cleanHistorySeries.length === 0) {
+        cleanHistorySeries.push({ dt: new Date(), label: '05.12 Baz', total: data.totalValue });
+      } else {
+        const last = cleanHistorySeries[cleanHistorySeries.length - 1];
+        if (Math.abs(last.total - data.totalValue) > 1) {
+          cleanHistorySeries.push({ dt: new Date(), label: 'Şimdi', total: data.totalValue });
+        }
+      }
+
+      computePeriodChanges(data.totalValue, cleanHistorySeries);
+      renderHistoryChart();
+
+      document.getElementById('allocList').innerHTML = data.allocation.map((a, idx) => `
+        <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800/80 rounded-xl px-3 py-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${ALLOC_COLORS[idx % ALLOC_COLORS.length]}"></span>
+            <div class="truncate">
+              <div class="font-semibold text-white text-xs sm:text-sm truncate">${a.name}</div>
+              <div class="text-[11px] text-slate-400">%${(a.currentPct * 100).toFixed(2)}</div>
+            </div>
+          </div>
+          <div class="font-bold text-white text-xs sm:text-sm whitespace-nowrap tabular-nums ml-2">${formatMoney(a.value)}</div>
+        </div>
+      `).join('');
+
+      if (allocChartObj) allocChartObj.destroy();
+      allocChartObj = new Chart(document.getElementById('allocChart'), {
+        type: 'doughnut',
+        data: {
+          labels: data.allocation.map(a => a.name),
+          datasets: [{
+            data: data.allocation.map(a => a.value),
+            backgroundColor: ALLOC_COLORS,
+            borderColor: '#131c31',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#e2e8f0', padding: 10, usePointStyle: true, pointStyle: 'circle', font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const pct = data.totalValue > 0 ? ((ctx.parsed / data.totalValue) * 100).toFixed(1) : '0.0';
+                  return isPrivate ? ` ${ctx.label}: %${pct}` : ` ${ctx.label}: ${formatMoney(ctx.parsed)} (%${pct})`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const totalFundsTry = data.funds.reduce((s, f) => s + f.marketValue, 0);
+      const totalFundsPnl = data.funds.reduce((s, f) => s + f.pnl, 0);
+      document.getElementById('tab-funds').innerHTML = `
+        <div class="card p-3.5 flex justify-between items-center bg-slate-900/80">
+          <div>
+            <div class="text-[11px] text-slate-400">Toplam Fon</div>
+            <div class="text-base font-extrabold text-white mt-0.5 tabular-nums">${formatMoney(totalFundsTry)}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">Net Getiri</div>
+            <div class="text-xs sm:text-sm font-bold text-emerald-400 mt-0.5 tabular-nums">+${formatMoney(totalFundsPnl)}</div>
+          </div>
+        </div>
+      ` + data.funds.map(f => `
+        <div class="card p-3.5 flex justify-between items-center gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-xs sm:text-sm text-white">${f.code} <span class="text-[11px] font-normal text-slate-400">• ${f.institution}</span></div>
+            <div class="text-[11px] text-slate-400 truncate mt-0.5">${f.name}</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-bold text-xs sm:text-sm text-white tabular-nums">${formatMoney(f.marketValue)}</div>
+            <div class="text-[11px] text-emerald-400 mt-0.5 whitespace-nowrap tabular-nums">+${formatMoney(f.pnl)} (+%${(f.pnlPct * 100).toFixed(2)})</div>
+          </div>
+        </div>
+      `).join('');
+
+      const fxSum = data.fx.reduce((s, x) => s + x.value, 0);
+      const goldSum = data.gold.reduce((s, g) => s + g.value, 0);
+      const cashSum = (data.cash || []).reduce((s, c) => s + c.amount, 0);
+
+      document.getElementById('fxTotalBadge').innerText = formatMoney(fxSum);
+      document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
+      document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
+
+      document.getElementById('fxList').innerHTML = data.fx.map(x => `
+        <div class="py-2.5 flex justify-between items-center gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-xs sm:text-sm text-white">${x.code} <span class="text-[11px] font-normal text-slate-400">• ${x.name}</span></div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
+          </div>
+          <div class="font-bold text-xs sm:text-sm text-white whitespace-nowrap tabular-nums shrink-0">${formatMoney(x.value)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('goldList').innerHTML = data.gold.map(g => `
+        <div class="py-2.5 flex justify-between items-center gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-xs sm:text-sm text-white">${g.code} <span class="text-[11px] font-normal text-slate-400">• ${g.name}</span></div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+          </div>
+          <div class="font-bold text-xs sm:text-sm text-white whitespace-nowrap tabular-nums shrink-0">${formatMoney(g.value)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('cashList').innerHTML = (data.cash || []).map(c => `
+        <div class="py-2 flex justify-between items-center">
+          <span class="font-medium text-xs sm:text-sm text-slate-200">${c.institution}</span>
+          <span class="font-bold text-xs sm:text-sm text-white tabular-nums">${formatMoney(c.amount)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('custodyList').innerHTML = data.custody.map(c => {
+        const pct = (c.share * 100).toFixed(1);
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between items-center text-xs sm:text-sm">
+              <span class="font-semibold text-white">${c.institution} <span class="text-[11px] text-slate-400 font-normal">(%${pct})</span></span>
+              <span class="font-bold text-white tabular-nums">${formatMoney(c.value)}</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-blue-500 h-1.5 rounded-full" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('txList').innerHTML = (data.transactions || []).length === 0
+        ? '<p class="text-xs text-slate-400 py-4 text-center">Henüz işlem kaydı bulunmuyor.</p>'
+        : data.transactions.map(t => `
+          <div class="py-2.5 flex justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-xs text-white">${t.code}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${t.type}</span>
+                <span class="text-[10px] text-slate-400">${t.date}</span>
+              </div>
+              <div class="text-[11px] text-slate-300 truncate mt-0.5">${t.name} • ${t.institution}</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Miktar: ${isPrivate ? '•••' : t.qty} ${t.notes ? '• ' + t.notes : ''}</div>
+            </div>
+            <button onclick="removeTx(${t.rowNum})" class="text-[11px] text-rose-400 active:bg-rose-500/20 border border-rose-500/30 px-2.5 py-1.5 rounded-lg shrink-0">
+              Sil
+            </button>
+          </div>
+        `).join('');
+    }
+
+    async function submitTx() {
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.innerText = 'Kaydediliyor...';
+      try {
+        const payload = {
+          date: document.getElementById('f-date').value,
+          assetClass: document.getElementById('f-class').value,
+          code: document.getElementById('f-code').value,
+          type: document.getElementById('f-type').value,
+          name: document.getElementById('f-name').value,
+          qty: document.getElementById('f-qty').value,
+          unitPrice: document.getElementById('f-price').value,
+          institution: document.getElementById('f-inst').value,
+          notes: document.getElementById('f-notes').value
+        };
+        const res = await callApi({ action: 'add', payload: JSON.stringify(payload) });
+        closeModal();
+        render(res);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Tabloya Kaydet';
+      }
+    }
+
+    async function removeTx(rowNum) {
+      if (!confirm('Bu işlem kaydı tablodan kalıcı olarak silinsin mi?')) return;
+      const res = await callApi({ action: 'delete', rowNum: rowNum });
+      render(res);
+    }
+
+    loadInitial();
+  </script>
+</body>
+</html>
