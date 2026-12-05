@@ -206,7 +206,6 @@
           ₺ / $
         </button>
 
-        <!-- Gündüz / Gece Modu Butonu -->
         <button onclick="toggleTheme()" title="Gündüz / Gece Modu" class="ctrl-btn h-9 w-9 lg:h-10 lg:w-10 flex items-center justify-center rounded-xl transition">
           <svg id="sunIcon" class="w-4 h-4 lg:w-5 lg:h-5 hidden text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -263,7 +262,7 @@
           <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 lg:px-6 rounded-lg transition text-center">Genel Bakış</button>
           <button id="nav-funds" onclick="switchTab('funds')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Fonlar</button>
           <button id="nav-assets" onclick="switchTab('assets')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Varlıklar</button>
-          <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Kurumlar</button>
+          <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Saklama</button>
           <button id="nav-history" onclick="switchTab('history')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">İşlemler</button>
         </div>
       </div>
@@ -364,10 +363,10 @@
       <div class="hidden lg:grid lg:grid-cols-12 gap-6">
         <div class="lg:col-span-5 card p-6">
           <div class="flex justify-between items-center mb-4">
-            <h3 class="t-primary text-base font-bold">Kurum Dağılımı</h3>
+            <h3 class="t-primary text-base font-bold">Saklama Yeri Dağılımı</h3>
             <button onclick="switchTab('custody')" class="text-xs text-blue-500 hover:underline font-semibold">Detay →</button>
           </div>
-          <div id="overviewCustodyPreview" class="space-y-3.5"></div>
+          <div id="overviewCustodyPreview" class="space-y-2.5"></div>
         </div>
         <div class="lg:col-span-7 card p-6">
           <div class="flex justify-between items-center mb-4">
@@ -409,10 +408,15 @@
       </div>
     </section>
 
-    <!-- 4. Kurumlar Sekmesi -->
+    <!-- 4. Saklama Sekmesi -->
     <section id="tab-custody" class="hidden">
       <div class="card p-4 lg:p-6">
-        <h2 class="t-primary text-sm lg:text-base font-bold mb-4">Kurum / Platform Dağılımı</h2>
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <div>
+            <h2 class="t-primary text-sm lg:text-base font-bold">Saklama Yeri Dağılımı</h2>
+            <p class="t-muted text-[11px] lg:text-xs">İçeriğini görmek için ilgili karta tıklayın</p>
+          </div>
+        </div>
         <div id="custodyList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5 text-sm"></div>
       </div>
     </section>
@@ -442,7 +446,7 @@
                 <th class="py-3 px-3">Varlık Adı</th>
                 <th class="py-3 px-3">İşlem</th>
                 <th class="py-3 px-3 text-right">Miktar</th>
-                <th class="py-3 px-3">Kurum</th>
+                <th class="py-3 px-3">Saklama Yeri</th>
                 <th class="py-3 px-3">Not</th>
                 <th class="py-3 px-3 text-right">İşlem</th>
               </tr>
@@ -453,6 +457,23 @@
       </div>
     </section>
   </main>
+
+  <!-- Saklama Yeri Detay Modalı -->
+  <div id="custodyModal" onclick="if(event.target===this) closeCustodyModal()" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="card w-full max-w-lg lg:max-w-xl p-5 space-y-4 max-h-[86vh] flex flex-col">
+      <div class="flex justify-between items-start gap-3 border-b b-soft pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 id="cm-title" class="t-primary font-bold text-base lg:text-lg">--</h3>
+            <span id="cm-share" class="text-xs font-bold text-blue-500 bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded-lg">%0,0</span>
+          </div>
+          <p id="cm-total" class="t-secondary text-xs lg:text-sm font-semibold mt-1 tabular-nums">₺0,00</p>
+        </div>
+        <button onclick="closeCustodyModal()" class="t-muted hover:t-primary text-2xl leading-none px-1">&times;</button>
+      </div>
+      <div id="cm-body" class="space-y-3 overflow-y-auto pr-1 text-sm"></div>
+    </div>
+  </div>
 
   <!-- Yeni İşlem Modalı -->
   <div id="txModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start lg:items-center justify-center p-3 pt-10 lg:pt-3">
@@ -514,7 +535,7 @@
         </div>
 
         <div>
-          <label class="t-muted text-[11px]">Kurum</label>
+          <label class="t-muted text-[11px]">Saklama Yeri</label>
           <select id="f-inst" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2">
             <option>İş Bankası</option>
             <option>Garanti</option>
@@ -580,19 +601,12 @@
         map[key] = (map[key] || 0) + (Number(val) || 0);
       };
 
-      // 1. Fonların hepsi İş Bankası'nda
       (data.funds || []).forEach(f => add('İş Bankası', f.marketValue));
-
-      // 2. Altınların hepsi fiziki olarak elde
       (data.gold || []).forEach(g => add('Fiziki/Diğer', g.value));
-
-      // 3. Dolar ve Euro İş Bankası'nda, diğer dövizler fiziki olarak elde
       (data.fx || []).forEach(x => {
         const code = String(x.code || '').trim().toUpperCase();
         add((code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer', x.value);
       });
-
-      // 4. Nakit TL ilgili kurumlarda
       (data.cash || []).forEach(c => add(c.institution, c.amount));
 
       (data.custody || []).forEach(c => {
@@ -609,6 +623,105 @@
           share: total > 0 ? map[inst] / total : 0
         }))
         .sort((a, b) => b.value - a.value);
+    }
+
+    function openCustodyDetail(instName) {
+      if (!appData) return;
+      const target = String(instName || '').trim();
+      const custodyItem = (appData.custody || []).find(c => c.institution === target);
+      const totalVal = custodyItem ? custodyItem.value : 0;
+      const sharePct = custodyItem ? (custodyItem.share * 100).toFixed(1) : '0.0';
+
+      document.getElementById('cm-title').innerText = target;
+      document.getElementById('cm-share').innerText = '%' + sharePct;
+      document.getElementById('cm-total').innerText =
+        formatMoney(totalVal, 'TRY') + '  •  ' + formatMoney(totalVal, 'USD') + ' USD';
+
+      const groups = [];
+
+      // 1. Yatırım Fonları
+      if (target === 'İş Bankası' && (appData.funds || []).length > 0) {
+        const items = appData.funds.map(f => ({
+          title: f.code,
+          subtitle: f.name,
+          meta: `${formatQty(f.lots, 0)} lot`,
+          value: f.marketValue
+        }));
+        groups.push({ label: 'Yatırım Fonları', color: 'text-blue-500', items });
+      }
+
+      // 2. Döviz Varlıkları
+      const matchingFx = (appData.fx || []).filter(x => {
+        const code = String(x.code || '').trim().toUpperCase();
+        const owner = (code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer';
+        return owner === target;
+      });
+      if (matchingFx.length > 0) {
+        const items = matchingFx.map(x => ({
+          title: x.code,
+          subtitle: x.name,
+          meta: `${formatQty(x.amount, 2)} adet • ₺${Number(x.rate).toFixed(4)}`,
+          value: x.value
+        }));
+        groups.push({ label: 'Döviz Varlıkları', color: 'text-emerald-500', items });
+      }
+
+      // 3. Altın & Kıymetli Madenler
+      if (target === 'Fiziki/Diğer' && (appData.gold || []).length > 0) {
+        const items = appData.gold.map(g => ({
+          title: g.code,
+          subtitle: g.name,
+          meta: `${formatQty(g.amount, 2)} birim`,
+          value: g.value
+        }));
+        groups.push({ label: 'Altın & Kıymetli Madenler', color: 'text-amber-500', items });
+      }
+
+      // 4. Nakit TL
+      const matchingCash = (appData.cash || []).filter(c => String(c.institution || '').trim() === target && Number(c.amount) > 0);
+      if (matchingCash.length > 0) {
+        const items = matchingCash.map(c => ({
+          title: 'TRY',
+          subtitle: 'Nakit Türk Lirası',
+          meta: 'Vadesiz / Nakit Bakiye',
+          value: c.amount
+        }));
+        groups.push({ label: 'Nakit TL', color: 'text-purple-500', items });
+      }
+
+      const bodyEl = document.getElementById('cm-body');
+      if (groups.length === 0) {
+        bodyEl.innerHTML = `<div class="sub-box rounded-xl p-6 text-center t-muted text-xs">Bu saklama yerinde şu an kayıtlı aktif varlık bulunmuyor.</div>`;
+      } else {
+        bodyEl.innerHTML = groups.map(g => {
+          const groupSum = g.items.reduce((s, it) => s + Number(it.value || 0), 0);
+          return `
+            <div class="sub-box rounded-xl p-3.5 space-y-2.5">
+              <div class="flex justify-between items-center border-b b-soft pb-2">
+                <span class="text-xs font-bold uppercase tracking-wider ${g.color}">${g.label}</span>
+                <span class="t-primary text-xs font-bold tabular-nums">${formatMoney(groupSum)}</span>
+              </div>
+              <div class="divide-y b-soft">
+                ${g.items.map(it => `
+                  <div class="py-2 first:pt-0 last:pb-0 flex justify-between items-center gap-3">
+                    <div class="min-w-0">
+                      <div class="t-primary font-bold text-xs">${it.title} <span class="t-muted font-normal">• ${it.subtitle}</span></div>
+                      <div class="t-muted text-[11px] mt-0.5">${it.meta}</div>
+                    </div>
+                    <div class="t-primary font-bold text-xs whitespace-nowrap tabular-nums shrink-0">${formatMoney(it.value)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('custodyModal').classList.remove('hidden');
+    }
+
+    function closeCustodyModal() {
+      document.getElementById('custodyModal').classList.add('hidden');
     }
 
     async function callApi(paramsObj) {
@@ -1002,8 +1115,9 @@
 
       document.getElementById('overviewCustodyPreview').innerHTML = data.custody.slice(0, 4).map(c => {
         const pct = (c.share * 100).toFixed(1);
+        const safeInst = c.institution.replace(/'/g, "\\'");
         return `
-          <div class="space-y-1.5">
+          <div onclick="openCustodyDetail('${safeInst}')" class="cursor-pointer rounded-xl p-2 -mx-2 hover:bg-blue-500/10 transition space-y-1.5">
             <div class="flex justify-between text-xs">
               <span class="t-primary font-semibold">${c.institution} <span class="t-muted">(%${pct})</span></span>
               <span class="t-primary font-bold tabular-nums">${formatMoney(c.value)}</span>
@@ -1100,14 +1214,20 @@
 
       document.getElementById('custodyList').innerHTML = data.custody.map(c => {
         const pct = (c.share * 100).toFixed(1);
+        const safeInst = c.institution.replace(/'/g, "\\'");
         return `
-          <div class="sub-box rounded-xl p-4 space-y-2.5">
+          <div onclick="openCustodyDetail('${safeInst}')" class="sub-box rounded-xl p-4 space-y-2.5 cursor-pointer hover:border-blue-500/60 hover:bg-blue-500/5 transition group">
             <div class="flex justify-between items-center text-xs sm:text-sm">
-              <span class="t-primary font-semibold">${c.institution} <span class="t-muted text-[11px] font-normal">(%${pct})</span></span>
+              <span class="t-primary font-semibold group-hover:text-blue-400 transition">
+                ${c.institution} <span class="t-muted text-[11px] font-normal">(%${pct})</span>
+              </span>
               <span class="t-primary font-bold tabular-nums">${formatMoney(c.value)}</span>
             </div>
             <div class="w-full bg-slate-500/20 rounded-full h-2.5 overflow-hidden">
               <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+            <div class="flex justify-end">
+              <span class="text-[10px] text-blue-500/80 group-hover:text-blue-400 font-semibold">Detayları gör →</span>
             </div>
           </div>
         `;
