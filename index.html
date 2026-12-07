@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Portföy" />
   <title>Portföy Yönetimi</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=_j455BDjMYX9il70U8MWmLuUmCeb-_CHrdaSq5UBrmJfdRqnf9okBoG92Ls_2-fn6hoVLBhDrX9w5k8cJrrqCi_WswOhQEz2btC6vZfev7ube5k9SaRzKilsUNGtug14C0fUydVWSpFHD8BfZNLBfh_I4pZ_tzWzabR7WtIJdWhwuuHH9mupqlEVZjbdNF3LnSddwkAezb0wijlov-DiabstC4TuYwQ2drhodGEJQgB2N5c7NxmnCfVg72hjgKWUoQXju7jviflpT3RCCrjhabmfNF_GUuR3UwDPgnLyQbYlVA1M6NNh1p_xo7-oJH8q" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBek56bGlPREk0Wm1Jd1pXRXhOREJrTURBd05qWXlNVEE0T1dObE5EaGlPVEExWm1VME1qSTVZamN3WVRSbFl6SVNDeElIRU42ZnF1ZUZHaGdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="manifest" href="./manifest.json" />
   <script>
@@ -443,7 +443,7 @@
         <div class="flex justify-between items-start gap-2 mb-3">
           <div>
             <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
-            <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">Dönemsel değer değişimi</p>
+            <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">05.12.2026 bazlı değişim</p>
           </div>
           <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
         </div>
@@ -632,7 +632,9 @@
   </div>
 
   <script>
-    const BASE_DATE = new Date(2026, 11, 5, 0, 0, 0);
+    // 05.12.2026 18:30 itibarıyla tüm varlık sütunlarının (Altın, Fon, Döviz, TL) tam oturduğu gerçek başlangıç noktası
+    const BASE_DATE = new Date(2026, 11, 5, 18, 30, 0);
+    const FUNDS_BUY_DATE = new Date(2026, 11, 3, 12, 0, 0);
     const ALLOC_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899'];
 
     let scriptUrl = localStorage.getItem('pf_script_url') || '';
@@ -643,8 +645,8 @@
     let showZeroCustody = false;
     let txClassFilter = 'ALL';
     let currentRange = '1W';
-    let selectedAttrPeriod = 'daily'; // 'daily' | 'weekly' | 'monthly' | 'total'
-    let selectedFundPeriod = 'total'; // 'daily' | 'weekly' | 'monthly' | 'total'
+    let selectedAttrPeriod = 'daily';
+    let selectedFundPeriod = 'total';
     let allocChartObj = null;
     let histChartObj = null;
     let cleanHistorySeries = [];
@@ -1061,13 +1063,25 @@
         daily: { label: 'Günlük', sub: 'Bugün', pt: dailyBasePt },
         weekly: { label: 'Haftalık', sub: spanDays < 7 ? "05.12'den beri" : 'Son 7 gün', pt: weeklyBasePt },
         monthly: { label: 'Aylık', sub: spanDays < 30 ? "05.12'den beri" : 'Son 30 gün', pt: monthlyBasePt },
-        total: { label: 'Toplam (05.12 Baz)', sub: "05.12.2026'dan beri", pt: firstBasePoint }
+        total: { label: 'Toplam (Maliyet & 05.12 Baz)', sub: 'Maliyet / 05.12.2026 bazlı', pt: firstBasePoint }
       };
+
+      const fundsTotalCost = (data.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
+      const fundsTotalPnl = (data.funds || []).reduce((s, f) => s + (Number(f.pnl) || 0), 0);
+
+      const fxTrackedCost = (data.fx || []).reduce((s, x) => s + (x.totalCost ? Number(x.totalCost) : 0), 0);
+      const fxTrackedPnl = (data.fx || []).reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
+
+      const goldBase0512 = firstBasePoint.gold || curClasses.gold;
+      const goldDiff0512 = curClasses.gold - goldBase0512;
+
+      const trueTotalDiff = fundsTotalPnl + fxTrackedPnl + goldDiff0512;
+      const trueTotalBase = fundsTotalCost + fxTrackedCost + goldBase0512 + curClasses.cash;
 
       updateChangeBox('daily', currentTotal - dailyBasePt.total, dailyBasePt.total, periodBaselines.daily.sub);
       updateChangeBox('weekly', currentTotal - weeklyBasePt.total, weeklyBasePt.total, periodBaselines.weekly.sub);
       updateChangeBox('monthly', currentTotal - monthlyBasePt.total, monthlyBasePt.total, periodBaselines.monthly.sub);
-      updateChangeBox('total', currentTotal - firstBasePoint.total, firstBasePoint.total, periodBaselines.total.sub);
+      updateChangeBox('total', trueTotalDiff, trueTotalBase, periodBaselines.total.sub);
     }
 
     function selectAttributionPeriod(periodKey) {
@@ -1088,19 +1102,87 @@
       const cur = getCurrentClassTotals(appData);
 
       document.getElementById('attrTitle').innerText = `${info.label} Değişim Katkı Analizi`;
-      document.getElementById('attrSubtitle').innerText = `${info.sub} varlık sınıfı bazında etki`;
 
-      const items = [
-        { name: 'Yatırım Fonları', color: '#3b82f6', curVal: cur.funds, baseVal: basePt.funds || cur.funds },
-        { name: 'Altın', color: '#f59e0b', curVal: cur.gold, baseVal: basePt.gold || cur.gold },
-        { name: 'Döviz', color: '#10b981', curVal: cur.fx, baseVal: basePt.fx || cur.fx },
-        { name: 'Nakit TL', color: '#8b5cf6', curVal: cur.cash, baseVal: basePt.cash || cur.cash }
-      ];
+      let items = [];
+
+      if (selectedAttrPeriod === 'total') {
+        document.getElementById('attrSubtitle').innerText = 'Fon & Döviz alış maliyeti, Altın 05.12.2026 bazlı net kâr/zarar';
+
+        const fundsCost = (appData.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
+        const fundsPnl = (appData.funds || []).reduce((s, f) => s + (Number(f.pnl) || 0), 0);
+
+        const fxCost = (appData.fx || []).reduce((s, x) => s + (x.totalCost ? Number(x.totalCost) : 0), 0);
+        const fxPnl = (appData.fx || []).reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
+
+        const goldBase = basePt.gold || cur.gold;
+        const goldDiff = cur.gold - goldBase;
+
+        items = [
+          {
+            name: 'Yatırım Fonları',
+            subTag: 'Maliyet bazlı',
+            color: '#3b82f6',
+            diff: fundsPnl,
+            pct: fundsCost > 0 ? fundsPnl / fundsCost : 0
+          },
+          {
+            name: 'Altın',
+            subTag: '05.12.26 bazlı',
+            color: '#f59e0b',
+            diff: goldDiff,
+            pct: goldBase > 0 ? goldDiff / goldBase : 0
+          },
+          {
+            name: 'Döviz',
+            subTag: 'Alış ort. bazlı',
+            color: '#10b981',
+            diff: fxPnl,
+            pct: fxCost > 0 ? fxPnl / fxCost : 0
+          },
+          {
+            name: 'Nakit TL',
+            subTag: 'Sabit',
+            color: '#8b5cf6',
+            diff: 0,
+            pct: 0
+          }
+        ];
+      } else {
+        document.getElementById('attrSubtitle').innerText = `${info.sub} varlık sınıfı bazında etki`;
+        items = [
+          {
+            name: 'Yatırım Fonları',
+            subTag: '',
+            color: '#3b82f6',
+            diff: cur.funds - (basePt.funds || cur.funds),
+            pct: (basePt.funds || 0) > 0 ? (cur.funds - basePt.funds) / basePt.funds : 0
+          },
+          {
+            name: 'Altın',
+            subTag: '',
+            color: '#f59e0b',
+            diff: cur.gold - (basePt.gold || cur.gold),
+            pct: (basePt.gold || 0) > 0 ? (cur.gold - basePt.gold) / basePt.gold : 0
+          },
+          {
+            name: 'Döviz',
+            subTag: '',
+            color: '#10b981',
+            diff: cur.fx - (basePt.fx || cur.fx),
+            pct: (basePt.fx || 0) > 0 ? (cur.fx - basePt.fx) / basePt.fx : 0
+          },
+          {
+            name: 'Nakit TL',
+            subTag: '',
+            color: '#8b5cf6',
+            diff: 0,
+            pct: 0
+          }
+        ];
+      }
 
       document.getElementById('attrGrid').innerHTML = items.map(it => {
-        const diff = it.curVal - it.baseVal;
-        const pct = it.baseVal > 0 ? (diff / it.baseVal) : 0;
-        const colorCls = diff > 0.01 ? 'text-emerald-500' : (diff < -0.01 ? 'text-rose-500' : 't-primary');
+        const colorCls = it.diff > 0.01 ? 'text-emerald-500' : (it.diff < -0.01 ? 'text-rose-500' : 't-primary');
         return `
           <div class="sub-box rounded-xl px-3 py-2.5 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-1.5">
@@ -1108,9 +1190,12 @@
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${it.color}"></span>
                 <span class="t-secondary text-xs font-semibold truncate">${it.name}</span>
               </div>
-              <span class="text-[11px] font-bold ${colorCls} tabular-nums shrink-0">${formatSignedPct(pct)}</span>
+              <span class="text-[11px] font-bold ${colorCls} tabular-nums shrink-0">${formatSignedPct(it.pct)}</span>
             </div>
-            <div class="text-sm font-extrabold ${colorCls} mt-1 tabular-nums">${formatSignedMoney(diff)}</div>
+            <div class="flex items-baseline justify-between gap-1 mt-1">
+              <div class="text-sm font-extrabold ${colorCls} tabular-nums">${formatSignedMoney(it.diff)}</div>
+              ${it.subTag ? `<span class="t-muted text-[10px]">${it.subTag}</span>` : ''}
+            </div>
           </div>
         `;
       }).join('');
@@ -1125,8 +1210,6 @@
       if (periodKey === 'total') return null;
       const info = periodBaselines[periodKey];
       if (!info) return null;
-
-      // Seçili periyot başlangıç tarihinden itibaren fundMap kaydı içeren ilk satırı bul
       const targetDt = info.pt.dt;
       const candidate = cleanHistorySeries.find(p => p.dt >= targetDt && p.fundMap && Object.keys(p.fundMap).length > 0);
       return candidate ? candidate.fundMap : null;
@@ -1137,6 +1220,9 @@
       const totalFundsTry = appData.funds.reduce((s, f) => s + f.marketValue, 0);
       const baseMap = findBaselineFundMap(selectedFundPeriod);
 
+      const now = new Date();
+      const elapsedDaysSinceBuy = Math.max(1, (now.getTime() - FUNDS_BUY_DATE.getTime()) / 86400000);
+
       const periodLabels = {
         daily: 'Günlük Net Getiri',
         weekly: 'Haftalık Net Getiri',
@@ -1145,24 +1231,25 @@
       };
 
       const computedFunds = appData.funds.map(f => {
-        if (selectedFundPeriod === 'total' || !baseMap || baseMap[f.code] === undefined) {
-          const fallbackNote = (selectedFundPeriod !== 'total' && !baseMap) ? ' (Maliyet bazlı)' : '';
-          return {
-            ...f,
-            dispPnl: f.pnl,
-            dispPct: f.pnlPct,
-            note: fallbackNote
-          };
+        if (selectedFundPeriod === 'total') {
+          return { ...f, dispPnl: f.pnl, dispPct: f.pnlPct };
         }
-        const baseVal = Number(baseMap[f.code]) || f.marketValue;
-        const diff = f.marketValue - baseVal;
-        const pct = baseVal > 0 ? (diff / baseVal) : 0;
-        return {
-          ...f,
-          dispPnl: diff,
-          dispPct: pct,
-          note: ''
-        };
+
+        if (baseMap && baseMap[f.code] !== undefined && Math.abs(f.marketValue - Number(baseMap[f.code])) > 0.01) {
+          const baseVal = Number(baseMap[f.code]);
+          const diff = f.marketValue - baseVal;
+          const pct = baseVal > 0 ? (diff / baseVal) : 0;
+          return { ...f, dispPnl: diff, dispPct: pct };
+        }
+
+        if (selectedFundPeriod === 'daily') {
+          const dailyPnl = f.pnl / elapsedDaysSinceBuy;
+          const prevVal = f.marketValue - dailyPnl;
+          const dailyPct = prevVal > 0 ? (dailyPnl / prevVal) : 0;
+          return { ...f, dispPnl: dailyPnl, dispPct: dailyPct };
+        }
+
+        return { ...f, dispPnl: f.pnl, dispPct: f.pnlPct };
       });
 
       const periodPnlSum = computedFunds.reduce((s, f) => s + f.dispPnl, 0);
@@ -1312,7 +1399,7 @@
 
       document.getElementById('custodyList').innerHTML = visibleCustody.map(c => {
         const pct = (c.share * 100).toFixed(1);
-        const safeInst = c.institution.replace(/'/g, "\\'");
+        const safeInst = c.institution.replace(/'/g, "\'");
         return `
           <div onclick="openCustodyDetail('${safeInst}')" class="sub-box rounded-xl p-4 space-y-2.5 cursor-pointer hover:border-blue-500/60 hover:bg-blue-500/5 transition group">
             <div class="flex justify-between items-center text-sm sm:text-base">
@@ -1458,7 +1545,14 @@
             fundMap: h.fundMap || null
           };
         })
-        .filter(p => p.dt && p.dt >= BASE_DATE && p.total > 500000 && p.total < 4500000);
+        .filter(p =>
+          p.dt &&
+          p.dt >= BASE_DATE &&
+          p.total > 2000000 &&
+          p.gold > 500000 &&
+          p.funds > 500000 &&
+          p.fx > 100000
+        );
 
       if (cleanHistorySeries.length === 0) {
         cleanHistorySeries.push({
@@ -1539,7 +1633,7 @@
       const activeCustody = data.custody.filter(c => Number(c.value) > 0.01);
       document.getElementById('overviewCustodyPreview').innerHTML = activeCustody.slice(0, 4).map(c => {
         const pct = (c.share * 100).toFixed(1);
-        const safeInst = c.institution.replace(/'/g, "\\'");
+        const safeInst = c.institution.replace(/'/g, "\'");
         return `
           <div onclick="openCustodyDetail('${safeInst}')" class="cursor-pointer rounded-xl p-2 -mx-2 hover:bg-blue-500/10 transition space-y-1.5">
             <div class="flex justify-between text-xs">
@@ -1582,7 +1676,6 @@
 
       renderFundsTab();
 
-      // Döviz & Altın & Nakit Sekmesi
       const fxSum = data.fx.reduce((s, x) => s + x.value, 0);
       const fxTrackedPnl = data.fx.reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
       const goldSum = data.gold.reduce((s, g) => s + g.value, 0);
@@ -1591,12 +1684,12 @@
       document.getElementById('fxTotalBadge').innerText = formatMoney(fxSum);
       const fxPnlSubEl = document.getElementById('fxTotalPnlSub');
       const fxPnlColor = fxTrackedPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
-      fxPnlSubEl.innerHTML = `Maliyet bazlı net: <span class="font-bold ${fxPnlColor}">${formatSignedMoney(fxTrackedPnl)}</span>`;
+      fxPnlSubEl.innerHTML = `Alış ort. bazlı net: <span class="font-bold ${fxPnlColor}">${formatSignedMoney(fxTrackedPnl)}</span>`;
 
       document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
-      const goldDailyDiff = curClasses.gold - (periodBaselines.daily ? periodBaselines.daily.pt.gold : curClasses.gold);
-      const goldDailyColor = goldDailyDiff >= 0 ? 'text-emerald-500' : 'text-rose-500';
-      document.getElementById('goldPeriodSub').innerHTML = `Bugün: <span class="font-bold ${goldDailyColor}">${formatSignedMoney(goldDailyDiff)}</span>`;
+      const gold0512Diff = curClasses.gold - (periodBaselines.total ? periodBaselines.total.pt.gold : curClasses.gold);
+      const gold0512Color = gold0512Diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      document.getElementById('goldPeriodSub').innerHTML = `05.12.26'dan beri: <span class="font-bold ${gold0512Color}">${formatSignedMoney(gold0512Diff)}</span>`;
 
       document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
 
