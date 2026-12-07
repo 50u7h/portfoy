@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Portföy" />
   <title>Portföy Yönetimi</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=ooxdc9cGYcER99YmTY0vD5FsxtPBAZiWh-5GQX7wqs-y4bfiN87QDAmtFSEQ7qLcQVdNeS1qMJmsaDtJQ6pTVrT2-fXXCCG_hSfMCqMjrZZ_CcZiLqC5kOHBc99UuvMF86B3CEHn8VRqji5lmyZ5UYEkHFdmqhCk5r-laygS1TtybDZ-Psem67-14d-9pHNbMMhYDutrNpGLR-g9uuLkcTqWsqsK26ZwfNNo2AwtXKp_m4RMgoWRZqZNe8WFhIdPE99j6Xk1aQLWb2zHivL9D_qhOpjBiyDY6Z2Xxc4FyjEpqFm8u8XXsNWgqcBJjWkC" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBM1lUSTFNRE5rT1RneE4ySTFaak0wTURBd05qWXlNVEV3TWpWak9ESmpPREExWm1VME0yTmpOREl5WkRnNE1XTVNDeElIRU42ZnF1ZUZHaGdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="manifest" href="./manifest.json" />
   <script>
@@ -307,15 +307,15 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="t-muted text-xs font-semibold uppercase tracking-wider">Toplam Portföy Değeri</span>
-              <span class="hidden lg:inline-block t-secondary sub-box text-[11px] px-2.5 py-0.5 rounded-lg">
-                Baz: 05.12.2026
+              <span id="baseBadgeDesk" class="hidden lg:inline-block t-secondary sub-box text-[11px] px-2.5 py-0.5 rounded-lg">
+                Baz: Güncel
               </span>
             </div>
             <div id="totalPrimary" class="t-primary text-[32px] leading-tight sm:text-4xl lg:text-4xl font-extrabold tracking-tight mt-1.5 tabular-nums">₺0,00</div>
             <div id="totalSecondary" class="text-sm sm:text-base text-emerald-500 font-semibold mt-1 tabular-nums">$0,00 USD</div>
           </div>
-          <span class="lg:hidden t-secondary sub-box text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap">
-            Baz: 05.12.2026
+          <span id="baseBadgeMob" class="lg:hidden t-secondary sub-box text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap">
+            Baz: Güncel
           </span>
         </div>
 
@@ -390,7 +390,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="t-primary text-base font-bold">Portföy Gelişim Eğrisi</h2>
-              <p id="histChartSub" class="t-muted text-xs">05.12.2026 bazlı toplam değer değişimi</p>
+              <p id="histChartSub" class="t-muted text-xs">Tarihçe kayıtlarına göre toplam değer değişimi</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <!-- Grafik Modu Seçici: Toplam / Yığılmış Alan / Çoklu Çizgi -->
@@ -656,8 +656,9 @@
   </div>
 
   <script>
-    // 05.12.2026 18:30 itibarıyla tüm varlık sütunlarının (Altın, Fon, Döviz, TL) tam oturduğu gerçek başlangıç noktası
-    const BASE_DATE = new Date(2026, 11, 5, 18, 30, 0);
+    // Tarihçedeki ilk güncel kaydı otomatik baz alır; kayıt yoksa bugünü baz alır
+    let dynamicBaseDate = new Date();
+    let dynamicBaseLabel = 'Güncel';
     const FUNDS_BUY_DATE = new Date(2026, 11, 3, 12, 0, 0);
     const ALLOC_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899'];
     const CACHE_KEY = 'pf_cached_data_v1';
@@ -1138,7 +1139,7 @@
       const monthAgo = new Date(now.getTime() - 30 * 86400000);
 
       const fallbackPoint = {
-        dt: BASE_DATE,
+        dt: now,
         total: currentTotal,
         gold: curClasses.gold,
         funds: curClasses.funds,
@@ -1148,6 +1149,16 @@
       };
 
       const firstBasePoint = series.length > 0 ? series[0] : fallbackPoint;
+      const baseShortStr = String(firstBasePoint.dt.getDate()).padStart(2, '0') + '.' + String(firstBasePoint.dt.getMonth() + 1).padStart(2, '0');
+      const baseFullStr = baseShortStr + '.' + firstBasePoint.dt.getFullYear();
+      dynamicBaseDate = firstBasePoint.dt;
+      dynamicBaseLabel = baseShortStr;
+
+      const deskBadge = document.getElementById('baseBadgeDesk');
+      const mobBadge = document.getElementById('baseBadgeMob');
+      if (deskBadge) deskBadge.innerText = `Baz: ${baseFullStr}`;
+      if (mobBadge) mobBadge.innerText = `Baz: ${baseFullStr}`;
+
       const spanDays = (now.getTime() - firstBasePoint.dt.getTime()) / 86400000;
 
       // İş günü bazlı günlük baz noktası: Hafta sonu kur dalgalanmalarını atlayıp son iş günü kapanışını alır
@@ -1163,10 +1174,10 @@
         dailySub = `${dStr} kapanış`;
       } else if (todayPoints.length > 0) {
         dailyBasePt = todayPoints[0];
-        dailySub = 'Bugün açılış';
+        dailySub = 'Bugün ilk kayıt';
       } else {
         dailyBasePt = firstBasePoint;
-        dailySub = '05.12 baz';
+        dailySub = `${baseShortStr} baz`;
       }
 
       const weeklyCandidates = series.filter(p => p.dt >= weekAgo);
@@ -1177,9 +1188,9 @@
 
       periodBaselines = {
         daily: { label: 'Günlük', sub: dailySub, pt: dailyBasePt },
-        weekly: { label: 'Haftalık', sub: spanDays < 7 ? "05.12'den beri" : 'Son 7 gün', pt: weeklyBasePt },
-        monthly: { label: 'Aylık', sub: spanDays < 30 ? "05.12'den beri" : 'Son 30 gün', pt: monthlyBasePt },
-        total: { label: 'Toplam (Maliyet & 05.12 Baz)', sub: 'Maliyet / 05.12.2026 bazlı', pt: firstBasePoint }
+        weekly: { label: 'Haftalık', sub: spanDays < 7 ? `${baseShortStr}'den beri` : 'Son 7 gün', pt: weeklyBasePt },
+        monthly: { label: 'Aylık', sub: spanDays < 30 ? `${baseShortStr}'den beri` : 'Son 30 gün', pt: monthlyBasePt },
+        total: { label: 'Toplam (Maliyet & Baz)', sub: `Maliyet / ${baseFullStr} bazlı`, pt: firstBasePoint }
       };
 
       const fundsTotalCost = (data.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
@@ -1222,7 +1233,7 @@
       let items = [];
 
       if (selectedAttrPeriod === 'total') {
-        document.getElementById('attrSubtitle').innerText = 'Fon & Döviz alış maliyeti, Altın 05.12.2026 bazlı net kâr/zarar';
+        document.getElementById('attrSubtitle').innerText = `Fon & Döviz alış maliyeti, Altın ${dynamicBaseLabel} bazlı net kâr/zarar`;
 
         const fundsCost = (appData.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
         const fundsPnl = (appData.funds || []).reduce((s, f) => s + (Number(f.pnl) || 0), 0);
@@ -1243,7 +1254,7 @@
           },
           {
             name: 'Altın',
-            subTag: '05.12.26 bazlı',
+            subTag: `${dynamicBaseLabel} bazlı`,
             color: '#f59e0b',
             diff: goldDiff,
             pct: goldBase > 0 ? goldDiff / goldBase : 0
@@ -1489,7 +1500,7 @@
         }
       });
       const subMap = {
-        total: '05.12.2026 bazlı toplam değer değişimi',
+        total: `${dynamicBaseLabel} bazlı toplam değer değişimi`,
         stacked: 'Varlık sınıflarının toplam portföye yığılmış katkısı',
         lines: 'Fon, Altın ve Döviz gelişim eğrilerinin karşılaştırması'
       };
@@ -1511,10 +1522,10 @@
 
     function renderHistoryChart() {
       const now = new Date();
-      let cutoff = BASE_DATE;
-      if (currentRange === '1W') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 7 * 86400000));
-      else if (currentRange === '1M') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 30 * 86400000));
-      else if (currentRange === '1Y') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 365 * 86400000));
+      let cutoff = dynamicBaseDate;
+      if (currentRange === '1W') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 7 * 86400000));
+      else if (currentRange === '1M') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 30 * 86400000));
+      else if (currentRange === '1Y') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 365 * 86400000));
 
       const filtered = cleanHistorySeries.filter(p => p.dt >= cutoff);
       const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 51.01;
@@ -1714,7 +1725,7 @@
       document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
       const gold0512Diff = curClasses.gold - (periodBaselines.total ? periodBaselines.total.pt.gold : curClasses.gold);
       const gold0512Color = gold0512Diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
-      document.getElementById('goldPeriodSub').innerHTML = `05.12.26'dan beri: <span class="font-bold ${gold0512Color}">${formatSignedMoney(gold0512Diff)}</span>`;
+      document.getElementById('goldPeriodSub').innerHTML = `${dynamicBaseLabel}'den beri: <span class="font-bold ${gold0512Color}">${formatSignedMoney(gold0512Diff)}</span>`;
 
       document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
 
@@ -1957,17 +1968,18 @@
         })
         .filter(p =>
           p.dt &&
-          p.dt >= BASE_DATE &&
-          p.total > 2000000 &&
-          p.gold > 500000 &&
-          p.funds > 500000 &&
-          p.fx > 100000
+          p.total > 100000 &&
+          p.gold > 0 &&
+          p.funds > 0 &&
+          p.fx > 0
         );
 
       if (cleanHistorySeries.length === 0) {
+        const nowPt = new Date();
+        const lbl = String(nowPt.getDate()).padStart(2, '0') + '.' + String(nowPt.getMonth() + 1).padStart(2, '0') + ' Baz';
         cleanHistorySeries.push({
-          dt: new Date(),
-          label: '05.12 Baz',
+          dt: nowPt,
+          label: lbl,
           total: data.totalValue,
           gold: curClasses.gold,
           funds: curClasses.funds,
