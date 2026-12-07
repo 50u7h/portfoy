@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Portföy" />
   <title>Portföy Yönetimi</title>
-  <script type="text/javascript" src="https://me.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=_j455BDjMYX9il70U8MWmLuUmCeb-_CHrdaSq5UBrmJfdRqnf9okBoG92Ls_2-fn6hoVLBhDrX9w5k8cJrrqCi_WswOhQEz2btC6vZfev7ube5k9SaRzKilsUNGtug14C0fUydVWSpFHD8BfZNLBfh_I4pZ_tzWzabR7WtIJdWhwuuHH9mupqlEVZjbdNF3LnSddwkAezb0wijlov-DiabstC4TuYwQ2drhodGEJQgB2N5c7NxmnCfVg72hjgKWUoQXju7jviflpT3RCCrjhabmfNF_GUuR3UwDPgnLyQbYlVA1M6NNh1p_xo7-oJH8q" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://me.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pBek56bGlPREk0Wm1Jd1pXRXhOREJrTURBd05qWXlNVEE0T1dObE5EaGlPVEExWm1VME1qSTVZamN3WVRSbFl6SVNDeElIRU42ZnF1ZUZHaGdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="manifest" href="./manifest.json" />
   <script>
@@ -186,8 +186,12 @@
           <div class="flex items-center gap-1.5">
             <h1 class="t-primary text-base lg:text-xl font-extrabold truncate">Portföy</h1>
             <span id="currencyBadge" class="text-[10px] lg:text-xs font-extrabold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-500 border border-blue-500/30 shrink-0">TRY</span>
+            <span id="syncStatusDot" title="Canlı Senkronizasyon" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
           </div>
-          <p id="updatedAt" class="t-muted text-[10px] lg:text-xs truncate">Yükleniyor...</p>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <p id="updatedAt" class="t-muted text-[10px] lg:text-xs truncate">Yükleniyor...</p>
+            <span id="freshnessLabel" class="text-[10px] lg:text-xs font-semibold text-blue-500 shrink-0"></span>
+          </div>
         </div>
       </div>
 
@@ -232,7 +236,7 @@
           </svg>
         </button>
 
-        <button onclick="refreshData()" title="Verileri Yenile" class="ctrl-btn h-8 w-8 lg:h-10 lg:w-10 flex items-center justify-center rounded-xl transition">
+        <button onclick="refreshData()" title="Verileri Yenile (5 dk'da bir otomatik yenilenir)" class="ctrl-btn h-8 w-8 lg:h-10 lg:w-10 flex items-center justify-center rounded-xl transition">
           <svg id="refreshIcon" class="w-4 h-4 lg:w-5 lg:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
@@ -386,13 +390,22 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="t-primary text-base font-bold">Portföy Gelişim Eğrisi</h2>
-              <p class="t-muted text-xs">05.12.2026 bazlı değişim</p>
+              <p id="histChartSub" class="t-muted text-xs">05.12.2026 bazlı toplam değer değişimi</p>
             </div>
-            <div class="inline-flex sub-box p-0.5 rounded-xl text-xs font-semibold">
-              <button id="rng-1W" onclick="setHistoryRange('1W')" class="range-active px-2.5 lg:px-3 py-1 rounded-lg">1H</button>
-              <button id="rng-1M" onclick="setHistoryRange('1M')" class="t-muted px-2.5 lg:px-3 py-1 rounded-lg">1A</button>
-              <button id="rng-1Y" onclick="setHistoryRange('1Y')" class="t-muted px-2.5 lg:px-3 py-1 rounded-lg">1Y</button>
-              <button id="rng-ALL" onclick="setHistoryRange('ALL')" class="t-muted px-2.5 lg:px-3 py-1 rounded-lg">Tümü</button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <!-- Grafik Modu Seçici: Toplam / Yığılmış Alan / Çoklu Çizgi -->
+              <div class="inline-flex sub-box p-0.5 rounded-xl text-xs font-semibold">
+                <button id="cmode-total" onclick="setChartMode('total')" class="range-active px-2.5 py-1 rounded-lg transition">Toplam</button>
+                <button id="cmode-stacked" onclick="setChartMode('stacked')" class="t-muted px-2.5 py-1 rounded-lg transition">Yığılmış</button>
+                <button id="cmode-lines" onclick="setChartMode('lines')" class="t-muted px-2.5 py-1 rounded-lg transition">Sınıflar</button>
+              </div>
+              <!-- Zaman Aralığı Seçici -->
+              <div class="inline-flex sub-box p-0.5 rounded-xl text-xs font-semibold">
+                <button id="rng-1W" onclick="setHistoryRange('1W')" class="range-active px-2.5 py-1 rounded-lg transition">1H</button>
+                <button id="rng-1M" onclick="setHistoryRange('1M')" class="t-muted px-2.5 py-1 rounded-lg transition">1A</button>
+                <button id="rng-1Y" onclick="setHistoryRange('1Y')" class="t-muted px-2.5 py-1 rounded-lg transition">1Y</button>
+                <button id="rng-ALL" onclick="setHistoryRange('ALL')" class="t-muted px-2.5 py-1 rounded-lg transition">Tümü</button>
+              </div>
             </div>
           </div>
           <div class="h-60 lg:h-72">
@@ -427,38 +440,49 @@
     <section id="tab-funds" class="hidden space-y-4 lg:space-y-5"></section>
 
     <!-- 3. Varlıklar Sekmesi -->
-    <section id="tab-assets" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
-      <div class="card p-4 lg:p-6">
-        <div class="flex justify-between items-start gap-2 mb-3">
-          <div>
-            <h2 class="t-primary text-base font-bold">Döviz Varlıkları</h2>
-            <p id="fxTotalPnlSub" class="t-muted text-xs mt-0.5">Maliyet bazlı net kâr/zarar</p>
-          </div>
-          <span id="fxTotalBadge" class="text-xs sm:text-sm font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
+    <section id="tab-assets" class="hidden space-y-4">
+      <div class="card p-3.5 lg:px-5 lg:py-3 flex flex-wrap items-center justify-between gap-2">
+        <span class="t-muted text-xs font-semibold">Varlık Kartları Sıralaması:</span>
+        <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+          <button id="asort-value" onclick="setAssetSort('value')" class="range-active px-3 py-1.5 rounded-lg transition">Tutar (₺)</button>
+          <button id="asort-pnlPct" onclick="setAssetSort('pnlPct')" class="t-muted px-3 py-1.5 rounded-lg transition">Getiri (%)</button>
+          <button id="asort-pnl" onclick="setAssetSort('pnl')" class="t-muted px-3 py-1.5 rounded-lg transition">Net Kâr (₺)</button>
         </div>
-        <div id="fxList" class="divide-y b-soft"></div>
       </div>
 
-      <div class="card p-4 lg:p-6">
-        <div class="flex justify-between items-start gap-2 mb-3">
-          <div>
-            <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
-            <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">05.12.2026 bazlı değişim</p>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
+        <div class="card p-4 lg:p-6">
+          <div class="flex justify-between items-start gap-2 mb-3">
+            <div>
+              <h2 class="t-primary text-base font-bold">Döviz Varlıkları</h2>
+              <p id="fxTotalPnlSub" class="t-muted text-xs mt-0.5">Maliyet bazlı net kâr/zarar</p>
+            </div>
+            <span id="fxTotalBadge" class="text-xs sm:text-sm font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
           </div>
-          <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
+          <div id="fxList" class="divide-y b-soft"></div>
         </div>
-        <div id="goldList" class="divide-y b-soft"></div>
-      </div>
 
-      <div class="card p-4 lg:p-6">
-        <div class="flex justify-between items-start gap-2 mb-3">
-          <div>
-            <h2 class="t-primary text-base font-bold">Nakit TL Bakiyeleri</h2>
-            <p class="t-muted text-xs mt-0.5">Kurum bazlı likit bakiye</p>
+        <div class="card p-4 lg:p-6">
+          <div class="flex justify-between items-start gap-2 mb-3">
+            <div>
+              <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
+              <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">05.12.2026 bazlı değişim</p>
+            </div>
+            <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
           </div>
-          <span id="cashTotalBadge" class="text-xs sm:text-sm font-bold text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
+          <div id="goldList" class="divide-y b-soft"></div>
         </div>
-        <div id="cashList" class="divide-y b-soft"></div>
+
+        <div class="card p-4 lg:p-6">
+          <div class="flex justify-between items-start gap-2 mb-3">
+            <div>
+              <h2 class="t-primary text-base font-bold">Nakit TL Bakiyeleri</h2>
+              <p class="t-muted text-xs mt-0.5">Kurum bazlı likit bakiye</p>
+            </div>
+            <span id="cashTotalBadge" class="text-xs sm:text-sm font-bold text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
+          </div>
+          <div id="cashList" class="divide-y b-soft"></div>
+        </div>
       </div>
     </section>
 
@@ -636,6 +660,9 @@
     const BASE_DATE = new Date(2026, 11, 5, 18, 30, 0);
     const FUNDS_BUY_DATE = new Date(2026, 11, 3, 12, 0, 0);
     const ALLOC_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899'];
+    const CACHE_KEY = 'pf_cached_data_v1';
+    const CACHE_TS_KEY = 'pf_cached_ts_v1';
+    const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
     let scriptUrl = localStorage.getItem('pf_script_url') || '';
     let apiToken = localStorage.getItem('pf_api_token') || '';
@@ -645,12 +672,18 @@
     let showZeroCustody = false;
     let txClassFilter = 'ALL';
     let currentRange = '1W';
+    let chartMode = 'total'; // 'total' | 'stacked' | 'lines'
+    let fundSortBy = 'value'; // 'value' | 'pnlPct' | 'pnl'
+    let assetSortBy = 'value'; // 'value' | 'pnlPct' | 'pnl'
     let selectedAttrPeriod = 'daily';
     let selectedFundPeriod = 'total';
     let allocChartObj = null;
     let histChartObj = null;
     let cleanHistorySeries = [];
     let periodBaselines = {};
+    let lastSyncTimestamp = Number(localStorage.getItem(CACHE_TS_KEY) || 0);
+    let autoRefreshTimer = null;
+    let freshnessTimer = null;
 
     function getCssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -673,6 +706,55 @@
       showZeroCustody = !showZeroCustody;
       document.getElementById('toggleZeroCustodyBtn').innerText = showZeroCustody ? '0 Bakiyeleri Gizle' : '0 Bakiyeleri Göster';
       if (appData) renderCustodyCards();
+    }
+
+    function updateFreshnessLabel() {
+      const el = document.getElementById('freshnessLabel');
+      const dot = document.getElementById('syncStatusDot');
+      if (!el || !lastSyncTimestamp) return;
+      const diffSec = Math.max(0, Math.floor((Date.now() - lastSyncTimestamp) / 1000));
+      if (diffSec < 60) {
+        el.innerText = '• Az önce';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+      } else if (diffSec < 3600) {
+        const mins = Math.floor(diffSec / 60);
+        el.innerText = `• ${mins} dk önce`;
+        if (dot) dot.className = mins <= 10 ? 'w-2 h-2 rounded-full bg-emerald-500 shrink-0' : 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      } else {
+        const hrs = Math.floor(diffSec / 3600);
+        el.innerText = `• ${hrs} sa önce`;
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      }
+    }
+
+    function startBackgroundSync() {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      if (freshnessTimer) clearInterval(freshnessTimer);
+
+      freshnessTimer = setInterval(updateFreshnessLabel, 15000);
+      autoRefreshTimer = setInterval(() => {
+        if (!document.hidden && scriptUrl && apiToken) {
+          refreshData(true);
+        }
+      }, AUTO_REFRESH_MS);
+    }
+
+    function persistCache(data) {
+      try {
+        lastSyncTimestamp = Date.now();
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        localStorage.setItem(CACHE_TS_KEY, String(lastSyncTimestamp));
+        updateFreshnessLabel();
+      } catch (e) {}
+    }
+
+    function loadCachedData() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
     }
 
     function computeExactCustody(data) {
@@ -845,11 +927,25 @@
         showLogin(false);
         return;
       }
+
+      const cached = loadCachedData();
+      if (cached) {
+        render(cached);
+        updateFreshnessLabel();
+      }
+
+      startBackgroundSync();
+
+      const icon = document.getElementById('refreshIcon');
+      if (icon) icon.classList.add('animate-spin');
       try {
         const res = await callApi({ action: 'get' });
+        persistCache(res);
         render(res);
       } catch (e) {
-        showLogin(true);
+        if (!cached) showLogin(true);
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
       }
     }
 
@@ -895,14 +991,16 @@
       if (appData) render(appData);
     }
 
-    async function refreshData() {
+    async function refreshData(silent = false) {
       const icon = document.getElementById('refreshIcon');
-      icon.classList.add('animate-spin');
+      if (!silent && icon) icon.classList.add('animate-spin');
       try {
         const res = await callApi({ action: 'get' });
+        persistCache(res);
         render(res);
+      } catch (e) {
       } finally {
-        icon.classList.remove('animate-spin');
+        if (!silent && icon) icon.classList.remove('animate-spin');
       }
     }
 
@@ -990,6 +1088,11 @@
       );
     }
 
+    function isWeekday(dt) {
+      const day = dt.getDay();
+      return day !== 0 && day !== 6;
+    }
+
     function updateChangeBox(prefix, diffTry, baseTry, subNote) {
       const valEl = document.getElementById('chg-' + prefix + '-val');
       const pctEl = document.getElementById('chg-' + prefix + '-pct');
@@ -1047,11 +1150,24 @@
       const firstBasePoint = series.length > 0 ? series[0] : fallbackPoint;
       const spanDays = (now.getTime() - firstBasePoint.dt.getTime()) / 86400000;
 
-      const todayPoints = series.filter(p => p.dt >= startOfToday);
+      // İş günü bazlı günlük baz noktası: Hafta sonu kur dalgalanmalarını atlayıp son iş günü kapanışını alır
       const beforeTodayPoints = series.filter(p => p.dt < startOfToday);
-      const dailyBasePt = beforeTodayPoints.length > 0
-        ? beforeTodayPoints[beforeTodayPoints.length - 1]
-        : (todayPoints.length > 0 ? todayPoints[0] : firstBasePoint);
+      const prevBusinessDayPoints = beforeTodayPoints.filter(p => isWeekday(p.dt));
+      const todayPoints = series.filter(p => p.dt >= startOfToday);
+
+      let dailyBasePt = firstBasePoint;
+      let dailySub = 'Son iş günü';
+      if (prevBusinessDayPoints.length > 0) {
+        dailyBasePt = prevBusinessDayPoints[prevBusinessDayPoints.length - 1];
+        const dStr = String(dailyBasePt.dt.getDate()).padStart(2, '0') + '.' + String(dailyBasePt.dt.getMonth() + 1).padStart(2, '0');
+        dailySub = `${dStr} kapanış`;
+      } else if (todayPoints.length > 0) {
+        dailyBasePt = todayPoints[0];
+        dailySub = 'Bugün açılış';
+      } else {
+        dailyBasePt = firstBasePoint;
+        dailySub = '05.12 baz';
+      }
 
       const weeklyCandidates = series.filter(p => p.dt >= weekAgo);
       const weeklyBasePt = weeklyCandidates.length > 0 ? weeklyCandidates[0] : firstBasePoint;
@@ -1060,7 +1176,7 @@
       const monthlyBasePt = monthlyCandidates.length > 0 ? monthlyCandidates[0] : firstBasePoint;
 
       periodBaselines = {
-        daily: { label: 'Günlük', sub: 'Bugün', pt: dailyBasePt },
+        daily: { label: 'Günlük', sub: dailySub, pt: dailyBasePt },
         weekly: { label: 'Haftalık', sub: spanDays < 7 ? "05.12'den beri" : 'Son 7 gün', pt: weeklyBasePt },
         monthly: { label: 'Aylık', sub: spanDays < 30 ? "05.12'den beri" : 'Son 30 gün', pt: monthlyBasePt },
         total: { label: 'Toplam (Maliyet & 05.12 Baz)', sub: 'Maliyet / 05.12.2026 bazlı', pt: firstBasePoint }
@@ -1206,6 +1322,24 @@
       renderFundsTab();
     }
 
+    function setFundSort(sortKey) {
+      fundSortBy = sortKey;
+      renderFundsTab();
+    }
+
+    function setAssetSort(sortKey) {
+      assetSortBy = sortKey;
+      ['value', 'pnlPct', 'pnl'].forEach(k => {
+        const btn = document.getElementById('asort-' + k);
+        if (btn) {
+          btn.className = k === sortKey
+            ? 'range-active px-3 py-1.5 rounded-lg transition'
+            : 't-muted px-3 py-1.5 rounded-lg transition';
+        }
+      });
+      renderAssetsTab();
+    }
+
     function findBaselineFundMap(periodKey) {
       if (periodKey === 'total') return null;
       const info = periodBaselines[periodKey];
@@ -1218,6 +1352,7 @@
     function renderFundsTab() {
       if (!appData) return;
       const totalFundsTry = appData.funds.reduce((s, f) => s + f.marketValue, 0);
+      const totalFundsCost = appData.funds.reduce((s, f) => s + (Number(f.totalCost) || (f.marketValue - f.pnl)), 0);
       const baseMap = findBaselineFundMap(selectedFundPeriod);
 
       const now = new Date();
@@ -1231,25 +1366,33 @@
       };
 
       const computedFunds = appData.funds.map(f => {
+        const costVal = Number(f.totalCost) || Math.max(0, Number(f.marketValue) - Number(f.pnl));
         if (selectedFundPeriod === 'total') {
-          return { ...f, dispPnl: f.pnl, dispPct: f.pnlPct };
+          return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct };
         }
 
         if (baseMap && baseMap[f.code] !== undefined && Math.abs(f.marketValue - Number(baseMap[f.code])) > 0.01) {
           const baseVal = Number(baseMap[f.code]);
           const diff = f.marketValue - baseVal;
           const pct = baseVal > 0 ? (diff / baseVal) : 0;
-          return { ...f, dispPnl: diff, dispPct: pct };
+          return { ...f, costVal, dispPnl: diff, dispPct: pct };
         }
 
         if (selectedFundPeriod === 'daily') {
           const dailyPnl = f.pnl / elapsedDaysSinceBuy;
           const prevVal = f.marketValue - dailyPnl;
           const dailyPct = prevVal > 0 ? (dailyPnl / prevVal) : 0;
-          return { ...f, dispPnl: dailyPnl, dispPct: dailyPct };
+          return { ...f, costVal, dispPnl: dailyPnl, dispPct: dailyPct };
         }
 
-        return { ...f, dispPnl: f.pnl, dispPct: f.pnlPct };
+        return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct };
+      });
+
+      // Sıralama Uygula
+      computedFunds.sort((a, b) => {
+        if (fundSortBy === 'pnlPct') return (b.dispPct || 0) - (a.dispPct || 0);
+        if (fundSortBy === 'pnl') return (b.dispPnl || 0) - (a.dispPnl || 0);
+        return (b.marketValue || 0) - (a.marketValue || 0);
       });
 
       const periodPnlSum = computedFunds.reduce((s, f) => s + f.dispPnl, 0);
@@ -1259,7 +1402,7 @@
         <div class="card p-4 lg:p-5 space-y-3.5">
           <div class="flex flex-wrap justify-between items-center gap-3">
             <div>
-              <div class="t-muted text-xs">Toplam Fon Portföyü</div>
+              <div class="t-muted text-xs">Toplam Fon Portföyü <span class="opacity-75">(Ana Para: ${formatMoney(totalFundsCost)})</span></div>
               <div class="t-primary text-xl sm:text-2xl font-extrabold mt-0.5 tabular-nums">${formatMoney(totalFundsTry)}</div>
             </div>
             <div class="text-right">
@@ -1268,13 +1411,24 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t b-soft">
-            <span class="t-muted text-xs font-medium">Kâr / Zarar Dönemi:</span>
-            <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
-              <button onclick="setFundPeriod('daily')" class="${selectedFundPeriod === 'daily' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Günlük</button>
-              <button onclick="setFundPeriod('weekly')" class="${selectedFundPeriod === 'weekly' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Haftalık</button>
-              <button onclick="setFundPeriod('monthly')" class="${selectedFundPeriod === 'monthly' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Aylık</button>
-              <button onclick="setFundPeriod('total')" class="${selectedFundPeriod === 'total' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Toplam</button>
+          <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t b-soft">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="t-muted text-xs font-medium">Dönem:</span>
+              <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+                <button onclick="setFundPeriod('daily')" class="${selectedFundPeriod === 'daily' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Günlük</button>
+                <button onclick="setFundPeriod('weekly')" class="${selectedFundPeriod === 'weekly' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Haftalık</button>
+                <button onclick="setFundPeriod('monthly')" class="${selectedFundPeriod === 'monthly' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Aylık</button>
+                <button onclick="setFundPeriod('total')" class="${selectedFundPeriod === 'total' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Toplam</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="t-muted text-xs font-medium">Sırala:</span>
+              <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+                <button onclick="setFundSort('value')" class="${fundSortBy === 'value' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Tutar (₺)</button>
+                <button onclick="setFundSort('pnlPct')" class="${fundSortBy === 'pnlPct' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Getiri (%)</button>
+                <button onclick="setFundSort('pnl')" class="${fundSortBy === 'pnl' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Net Kâr (₺)</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1285,6 +1439,9 @@
               ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
               : 'text-rose-500 bg-rose-500/10 border-rose-500/20';
             const pnlTextCls = f.dispPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
+            const costRatio = f.marketValue > 0 ? Math.min(100, Math.max(0, (f.costVal / f.marketValue) * 100)) : 100;
+            const profitRatio = Math.max(0, 100 - costRatio);
+
             return `
               <div class="card p-4 lg:p-5 flex flex-col justify-between gap-3">
                 <div class="flex justify-between items-start gap-2">
@@ -1294,7 +1451,20 @@
                   </div>
                   <span class="text-xs font-bold ${badgeCls} border px-2.5 py-0.5 rounded-lg shrink-0 tabular-nums">${formatSignedPct(f.dispPct)}</span>
                 </div>
-                <div class="pt-3 border-t b-soft flex justify-between items-end">
+
+                <!-- Maliyet vs. Güncel Değer Karşılaştırma Çubuğu -->
+                <div class="sub-box rounded-xl p-2.5 space-y-1.5">
+                  <div class="flex justify-between items-center text-[11px]">
+                    <span class="t-muted">Maliyet: <strong class="t-secondary tabular-nums">${formatMoney(f.costVal)}</strong></span>
+                    <span class="${pnlTextCls} font-semibold tabular-nums">${f.pnl >= 0 ? 'Kâr Payı' : 'Fark'}: ${formatSignedMoney(f.pnl)}</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-500/20 overflow-hidden flex">
+                    <div class="bg-blue-500 h-2 transition-all" style="width: ${costRatio.toFixed(1)}%"></div>
+                    <div class="${f.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-2 transition-all" style="width: ${profitRatio.toFixed(1)}%"></div>
+                  </div>
+                </div>
+
+                <div class="pt-2.5 border-t b-soft flex justify-between items-end">
                   <div class="t-muted text-xs">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
                   <div class="text-right">
                     <div class="t-primary font-bold text-base tabular-nums">${formatMoney(f.marketValue)}</div>
@@ -1308,13 +1478,33 @@
       `;
     }
 
+    function setChartMode(mode) {
+      chartMode = mode;
+      ['total', 'stacked', 'lines'].forEach(m => {
+        const btn = document.getElementById('cmode-' + m);
+        if (btn) {
+          btn.className = m === mode
+            ? 'range-active px-2.5 py-1 rounded-lg transition'
+            : 't-muted px-2.5 py-1 rounded-lg transition';
+        }
+      });
+      const subMap = {
+        total: '05.12.2026 bazlı toplam değer değişimi',
+        stacked: 'Varlık sınıflarının toplam portföye yığılmış katkısı',
+        lines: 'Fon, Altın ve Döviz gelişim eğrilerinin karşılaştırması'
+      };
+      const subEl = document.getElementById('histChartSub');
+      if (subEl) subEl.innerText = subMap[mode] || '';
+      renderHistoryChart();
+    }
+
     function setHistoryRange(range) {
       currentRange = range;
       ['1W', '1M', '1Y', 'ALL'].forEach(r => {
         const btn = document.getElementById('rng-' + r);
         btn.className = r === range
-          ? 'range-active px-2.5 lg:px-3 py-1 rounded-lg'
-          : 't-muted px-2.5 lg:px-3 py-1 rounded-lg';
+          ? 'range-active px-2.5 py-1 rounded-lg transition'
+          : 't-muted px-2.5 py-1 rounded-lg transition';
       });
       renderHistoryChart();
     }
@@ -1330,41 +1520,146 @@
       const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 51.01;
       const gridColor = getCssVar('--chart-grid');
       const tickColor = getCssVar('--chart-tick');
+      const conv = v => displayCurrency === 'USD' ? (Number(v || 0) / usdRate) : Number(v || 0);
 
       if (histChartObj) histChartObj.destroy();
       const ctx = document.getElementById('histChart').getContext('2d');
-      const gradient = ctx.createLinearGradient(0, 0, 0, 260);
-      gradient.addColorStop(0, 'rgba(37, 99, 235, 0.30)');
-      gradient.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
+      const ptRadius = filtered.length <= 20 ? 3.5 : 0;
+
+      let datasets = [];
+      let isStacked = false;
+
+      if (chartMode === 'total') {
+        const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+        gradient.addColorStop(0, 'rgba(37, 99, 235, 0.30)');
+        gradient.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
+        datasets = [{
+          label: 'Toplam Portföy',
+          data: filtered.map(h => conv(h.total)),
+          borderColor: '#2563eb',
+          backgroundColor: gradient,
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.3,
+          pointRadius: ptRadius,
+          pointHoverRadius: 5,
+          pointBackgroundColor: '#3b82f6'
+        }];
+      } else if (chartMode === 'stacked') {
+        isStacked = true;
+        datasets = [
+          {
+            label: 'Yatırım Fonları',
+            data: filtered.map(h => conv(h.funds)),
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.45)',
+            borderWidth: 1.8,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: 'Altın',
+            data: filtered.map(h => conv(h.gold)),
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.45)',
+            borderWidth: 1.8,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: 'Döviz',
+            data: filtered.map(h => conv(h.fx)),
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.45)',
+            borderWidth: 1.8,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: 'Nakit TL',
+            data: filtered.map(h => conv(h.cash)),
+            borderColor: '#8b5cf6',
+            backgroundColor: 'rgba(139, 92, 246, 0.45)',
+            borderWidth: 1.8,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          }
+        ];
+      } else {
+        datasets = [
+          {
+            label: 'Yatırım Fonları',
+            data: filtered.map(h => conv(h.funds)),
+            borderColor: '#3b82f6',
+            backgroundColor: 'transparent',
+            borderWidth: 2.3,
+            fill: false,
+            tension: 0.3,
+            pointRadius: ptRadius,
+            pointHoverRadius: 5
+          },
+          {
+            label: 'Altın',
+            data: filtered.map(h => conv(h.gold)),
+            borderColor: '#f59e0b',
+            backgroundColor: 'transparent',
+            borderWidth: 2.3,
+            fill: false,
+            tension: 0.3,
+            pointRadius: ptRadius,
+            pointHoverRadius: 5
+          },
+          {
+            label: 'Döviz',
+            data: filtered.map(h => conv(h.fx)),
+            borderColor: '#10b981',
+            backgroundColor: 'transparent',
+            borderWidth: 2.3,
+            fill: false,
+            tension: 0.3,
+            pointRadius: ptRadius,
+            pointHoverRadius: 5
+          }
+        ];
+      }
 
       histChartObj = new Chart(ctx, {
         type: 'line',
         data: {
           labels: filtered.map(h => h.label),
-          datasets: [{
-            label: displayCurrency === 'USD' ? 'USD' : 'TRY',
-            data: filtered.map(h => displayCurrency === 'USD' ? (h.total / usdRate) : h.total),
-            borderColor: '#2563eb',
-            backgroundColor: gradient,
-            borderWidth: 2.5,
-            fill: true,
-            tension: 0.3,
-            pointRadius: filtered.length <= 20 ? 3.5 : 0,
-            pointHoverRadius: 5,
-            pointBackgroundColor: '#3b82f6'
-          }]
+          datasets: datasets
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
           plugins: {
-            legend: { display: false },
+            legend: {
+              display: chartMode !== 'total',
+              labels: {
+                color: tickColor,
+                usePointStyle: true,
+                boxWidth: 8,
+                font: { size: 11, weight: '600' }
+              }
+            },
             tooltip: {
               callbacks: {
                 label: c => {
-                  if (isPrivate) return ' ••••••';
+                  if (isPrivate) return ` ${c.dataset.label}: ••••••`;
                   const prefix = displayCurrency === 'USD' ? '$' : '₺';
-                  return ' ' + prefix + Number(c.parsed.y).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  return ` ${c.dataset.label}: ` + prefix + Number(c.parsed.y).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 }
               }
             }
@@ -1375,6 +1670,7 @@
               ticks: { color: tickColor, maxTicksLimit: 7, font: { size: 11 } }
             },
             y: {
+              stacked: isStacked,
               grid: { color: gridColor },
               ticks: {
                 color: tickColor,
@@ -1389,6 +1685,119 @@
           }
         }
       });
+    }
+
+    function renderAssetsTab() {
+      if (!appData) return;
+      const curClasses = getCurrentClassTotals(appData);
+
+      const sortFn = (a, b, valKey) => {
+        if (assetSortBy === 'pnlPct') return (Number(b.pnlPct) || -999) - (Number(a.pnlPct) || -999);
+        if (assetSortBy === 'pnl') return (Number(b.pnl) || -999999999) - (Number(a.pnl) || -999999999);
+        return (Number(b[valKey]) || 0) - (Number(a[valKey]) || 0);
+      };
+
+      const sortedFx = [...(appData.fx || [])].sort((a, b) => sortFn(a, b, 'value'));
+      const sortedGold = [...(appData.gold || [])].sort((a, b) => sortFn(a, b, 'value'));
+      const sortedCash = [...(appData.cash || [])].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+
+      const fxSum = sortedFx.reduce((s, x) => s + x.value, 0);
+      const fxTrackedPnl = sortedFx.reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
+      const goldSum = sortedGold.reduce((s, g) => s + g.value, 0);
+      const cashSum = sortedCash.reduce((s, c) => s + c.amount, 0);
+
+      document.getElementById('fxTotalBadge').innerText = formatMoney(fxSum);
+      const fxPnlSubEl = document.getElementById('fxTotalPnlSub');
+      const fxPnlColor = fxTrackedPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      fxPnlSubEl.innerHTML = `Alış ort. bazlı net: <span class="font-bold ${fxPnlColor}">${formatSignedMoney(fxTrackedPnl)}</span>`;
+
+      document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
+      const gold0512Diff = curClasses.gold - (periodBaselines.total ? periodBaselines.total.pt.gold : curClasses.gold);
+      const gold0512Color = gold0512Diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      document.getElementById('goldPeriodSub').innerHTML = `05.12.26'dan beri: <span class="font-bold ${gold0512Color}">${formatSignedMoney(gold0512Diff)}</span>`;
+
+      document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
+
+      document.getElementById('fxList').innerHTML = sortedFx.map(x => {
+        const hasPnl = x.pnl !== null && x.pnl !== undefined && x.avgCost;
+        const pnlCls = hasPnl ? (x.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
+        const costVal = hasPnl ? (Number(x.totalCost) || (Number(x.amount) * Number(x.avgCost))) : 0;
+        const costRatio = (hasPnl && x.value > 0) ? Math.min(100, Math.max(0, (costVal / x.value) * 100)) : 100;
+        const profitRatio = Math.max(0, 100 - costRatio);
+
+        return `
+          <div class="py-3.5 space-y-2">
+            <div class="flex justify-between items-center gap-2">
+              <div class="min-w-0">
+                <div class="t-primary font-bold text-sm">${x.code} <span class="t-muted text-xs font-normal">• ${x.name}</span></div>
+                <div class="t-muted text-xs mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(x.value)}</div>
+                ${hasPnl ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(x.pnl)} (${formatSignedPct(x.pnlPct)})</div>` : ''}
+              </div>
+            </div>
+            ${hasPnl ? `
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px] t-muted">
+                  <span>Maliyet: ${formatMoney(costVal)} (₺${Number(x.avgCost).toFixed(4)})</span>
+                  <span class="${pnlCls} font-semibold">${formatSignedMoney(x.pnl)}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden flex">
+                  <div class="bg-blue-500 h-1.5" style="width: ${costRatio.toFixed(1)}%"></div>
+                  <div class="${x.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-1.5" style="width: ${profitRatio.toFixed(1)}%"></div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('goldList').innerHTML = sortedGold.map(g => {
+        const sharePct = goldSum > 0 ? ((g.value / goldSum) * 100).toFixed(1) : '0.0';
+        const hasPnl = g.pnl !== null && g.pnl !== undefined && g.avgCost;
+        const pnlCls = hasPnl ? (g.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
+        const costVal = hasPnl ? (Number(g.totalCost) || (Number(g.amount) * Number(g.avgCost))) : 0;
+        const costRatio = (hasPnl && g.value > 0) ? Math.min(100, Math.max(0, (costVal / g.value) * 100)) : 100;
+        const profitRatio = Math.max(0, 100 - costRatio);
+
+        return `
+          <div class="py-3.5 space-y-2">
+            <div class="flex justify-between items-center gap-2">
+              <div class="min-w-0">
+                <div class="t-primary font-bold text-sm">${g.code} <span class="t-muted text-xs font-normal">• ${g.name}</span></div>
+                <div class="t-muted text-xs mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(g.value)}</div>
+                ${hasPnl
+                  ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(g.pnl)} (${formatSignedPct(g.pnlPct)})</div>`
+                  : `<div class="t-muted text-[11px] tabular-nums mt-0.5">Altın Payı: %${sharePct}</div>`
+                }
+              </div>
+            </div>
+            ${hasPnl ? `
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px] t-muted">
+                  <span>Maliyet: ${formatMoney(costVal)}</span>
+                  <span class="${pnlCls} font-semibold">${formatSignedMoney(g.pnl)}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden flex">
+                  <div class="bg-blue-500 h-1.5" style="width: ${costRatio.toFixed(1)}%"></div>
+                  <div class="${g.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-1.5" style="width: ${profitRatio.toFixed(1)}%"></div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cashList').innerHTML = sortedCash.map(c => `
+        <div class="py-3.5 flex justify-between items-center">
+          <span class="t-secondary font-medium text-sm">${c.institution}</span>
+          <span class="t-primary font-bold text-sm tabular-nums">${formatMoney(c.amount)}</span>
+        </div>
+      `).join('');
     }
 
     function renderCustodyCards() {
@@ -1505,6 +1914,7 @@
       document.getElementById('eyeClosedIcon').classList.toggle('hidden', !isPrivate);
       document.getElementById('currencyBadge').innerText = displayCurrency;
       document.getElementById('updatedAt').innerText = data.updatedAt;
+      updateFreshnessLabel();
 
       const usdTxt = '₺' + Number(data.ticker.usd).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
       const eurTxt = '₺' + Number(data.ticker.eur).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -1675,70 +2085,7 @@
       `).join('');
 
       renderFundsTab();
-
-      const fxSum = data.fx.reduce((s, x) => s + x.value, 0);
-      const fxTrackedPnl = data.fx.reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
-      const goldSum = data.gold.reduce((s, g) => s + g.value, 0);
-      const cashSum = (data.cash || []).reduce((s, c) => s + c.amount, 0);
-
-      document.getElementById('fxTotalBadge').innerText = formatMoney(fxSum);
-      const fxPnlSubEl = document.getElementById('fxTotalPnlSub');
-      const fxPnlColor = fxTrackedPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
-      fxPnlSubEl.innerHTML = `Alış ort. bazlı net: <span class="font-bold ${fxPnlColor}">${formatSignedMoney(fxTrackedPnl)}</span>`;
-
-      document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
-      const gold0512Diff = curClasses.gold - (periodBaselines.total ? periodBaselines.total.pt.gold : curClasses.gold);
-      const gold0512Color = gold0512Diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
-      document.getElementById('goldPeriodSub').innerHTML = `05.12.26'dan beri: <span class="font-bold ${gold0512Color}">${formatSignedMoney(gold0512Diff)}</span>`;
-
-      document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
-
-      document.getElementById('fxList').innerHTML = data.fx.map(x => {
-        const hasPnl = x.pnl !== null && x.pnl !== undefined && x.avgCost;
-        const pnlCls = hasPnl ? (x.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
-        return `
-          <div class="py-3.5 flex justify-between items-center gap-2">
-            <div class="min-w-0">
-              <div class="t-primary font-bold text-sm">${x.code} <span class="t-muted text-xs font-normal">• ${x.name}</span></div>
-              <div class="t-muted text-xs mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
-              ${hasPnl ? `<div class="t-muted text-[11px] mt-0.5">Ort. Maliyet: ₺${Number(x.avgCost).toFixed(4)}</div>` : ''}
-            </div>
-            <div class="text-right shrink-0">
-              <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(x.value)}</div>
-              ${hasPnl ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(x.pnl)} (${formatSignedPct(x.pnlPct)})</div>` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('goldList').innerHTML = data.gold.map(g => {
-        const sharePct = goldSum > 0 ? ((g.value / goldSum) * 100).toFixed(1) : '0.0';
-        const hasPnl = g.pnl !== null && g.pnl !== undefined && g.avgCost;
-        const pnlCls = hasPnl ? (g.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
-        return `
-          <div class="py-3.5 flex justify-between items-center gap-2">
-            <div class="min-w-0">
-              <div class="t-primary font-bold text-sm">${g.code} <span class="t-muted text-xs font-normal">• ${g.name}</span></div>
-              <div class="t-muted text-xs mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(g.value)}</div>
-              ${hasPnl
-                ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(g.pnl)} (${formatSignedPct(g.pnlPct)})</div>`
-                : `<div class="t-muted text-[11px] tabular-nums mt-0.5">Altın Payı: %${sharePct}</div>`
-              }
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('cashList').innerHTML = (data.cash || []).map(c => `
-        <div class="py-3.5 flex justify-between items-center">
-          <span class="t-secondary font-medium text-sm">${c.institution}</span>
-          <span class="t-primary font-bold text-sm tabular-nums">${formatMoney(c.amount)}</span>
-        </div>
-      `).join('');
-
+      renderAssetsTab();
       renderCustodyCards();
       renderTransactions();
     }
@@ -1761,6 +2108,7 @@
         };
         const res = await callApi({ action: 'add', payload: JSON.stringify(payload) });
         closeModal();
+        persistCache(res);
         render(res);
       } finally {
         btn.disabled = false;
@@ -1771,6 +2119,7 @@
     async function removeTx(rowNum) {
       if (!confirm('Bu işlem kaydı tablodan kalıcı olarak silinsin mi?')) return;
       const res = await callApi({ action: 'delete', rowNum: rowNum });
+      persistCache(res);
       render(res);
     }
 
