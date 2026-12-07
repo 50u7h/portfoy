@@ -97,6 +97,11 @@
       border: 1px solid var(--border-soft);
     }
 
+    .period-box-active {
+      border-color: #3b82f6 !important;
+      background: rgba(37, 99, 235, 0.12) !important;
+    }
+
     .t-primary { color: var(--text-primary); }
     .t-secondary { color: var(--text-secondary); }
     .t-muted { color: var(--text-muted); }
@@ -276,7 +281,8 @@
     <div class="card p-5 space-y-3">
       <div class="skeleton h-4 w-36"></div>
       <div class="skeleton h-10 w-64"></div>
-      <div class="grid grid-cols-3 gap-3 pt-2">
+      <div class="grid grid-cols-4 gap-2 pt-2">
+        <div class="skeleton h-20"></div>
         <div class="skeleton h-20"></div>
         <div class="skeleton h-20"></div>
         <div class="skeleton h-20"></div>
@@ -291,9 +297,9 @@
   <!-- Ana İçerik -->
   <main id="mainView" class="hidden w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-4 lg:pt-6 space-y-4 lg:space-y-6">
     <!-- Üst Özet Kartı -->
-    <div class="card hero-card p-4 lg:p-6">
+    <div class="card hero-card p-4 lg:p-6 space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
-        <div class="lg:col-span-5 flex items-start justify-between lg:block gap-2">
+        <div class="lg:col-span-4 flex items-start justify-between lg:block gap-2">
           <div>
             <div class="flex items-center gap-2">
               <span class="t-muted text-xs font-semibold uppercase tracking-wider">Toplam Portföy Değeri</span>
@@ -309,26 +315,57 @@
           </span>
         </div>
 
-        <div class="lg:col-span-7 grid grid-cols-3 gap-2 lg:gap-4 pt-3.5 lg:pt-0 border-t lg:border-t-0 lg:border-l b-soft lg:pl-6">
-          <div class="sub-box rounded-xl p-2 lg:p-4 min-w-0">
-            <div class="t-muted text-[11px] lg:text-xs font-medium truncate">Günlük</div>
-            <div id="chg-daily-val" class="t-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+        <!-- Seçilebilir Periyot Kutuları (Günlük / Haftalık / Aylık / Toplam) -->
+        <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2 lg:gap-3 pt-3.5 lg:pt-0 border-t lg:border-t-0 lg:border-l b-soft lg:pl-6">
+          <div id="box-daily" onclick="selectAttributionPeriod('daily')" class="sub-box period-box-active rounded-xl p-2.5 lg:p-3.5 min-w-0 cursor-pointer transition">
+            <div class="flex items-center justify-between gap-1">
+              <span class="t-muted text-[11px] lg:text-xs font-semibold truncate">Günlük</span>
+              <span class="text-[10px] text-blue-500 font-bold">Detay</span>
+            </div>
+            <div id="chg-daily-val" class="t-primary text-sm sm:text-base font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
             <div id="chg-daily-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
             <div id="chg-daily-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
           </div>
-          <div class="sub-box rounded-xl p-2 lg:p-4 min-w-0">
-            <div class="t-muted text-[11px] lg:text-xs font-medium truncate">Haftalık</div>
-            <div id="chg-weekly-val" class="t-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+
+          <div id="box-weekly" onclick="selectAttributionPeriod('weekly')" class="sub-box rounded-xl p-2.5 lg:p-3.5 min-w-0 cursor-pointer hover:border-blue-500/50 transition">
+            <div class="flex items-center justify-between gap-1">
+              <span class="t-muted text-[11px] lg:text-xs font-semibold truncate">Haftalık</span>
+            </div>
+            <div id="chg-weekly-val" class="t-primary text-sm sm:text-base font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
             <div id="chg-weekly-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
             <div id="chg-weekly-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
           </div>
-          <div class="sub-box rounded-xl p-2 lg:p-4 min-w-0">
-            <div class="t-muted text-[11px] lg:text-xs font-medium truncate">Aylık</div>
-            <div id="chg-monthly-val" class="t-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+
+          <div id="box-monthly" onclick="selectAttributionPeriod('monthly')" class="sub-box rounded-xl p-2.5 lg:p-3.5 min-w-0 cursor-pointer hover:border-blue-500/50 transition">
+            <div class="flex items-center justify-between gap-1">
+              <span class="t-muted text-[11px] lg:text-xs font-semibold truncate">Aylık</span>
+            </div>
+            <div id="chg-monthly-val" class="t-primary text-sm sm:text-base font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
             <div id="chg-monthly-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
             <div id="chg-monthly-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
           </div>
+
+          <div id="box-total" onclick="selectAttributionPeriod('total')" class="sub-box rounded-xl p-2.5 lg:p-3.5 min-w-0 cursor-pointer hover:border-blue-500/50 transition">
+            <div class="flex items-center justify-between gap-1">
+              <span class="t-muted text-[11px] lg:text-xs font-semibold truncate">Toplam</span>
+            </div>
+            <div id="chg-total-val" class="t-primary text-sm sm:text-base font-bold mt-1 whitespace-nowrap tabular-nums">₺0,00</div>
+            <div id="chg-total-pct" class="t-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums">%0,00</div>
+            <div id="chg-total-sub" class="t-muted text-[11px] mt-0.5 truncate"></div>
+          </div>
         </div>
+      </div>
+
+      <!-- Seçilen Periyodun Varlık Sınıfı Katkı Kırılımı -->
+      <div class="pt-3.5 border-t b-soft">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+            <span id="attrTitle" class="t-secondary text-xs font-bold">Günlük Değişim Katkı Analizi</span>
+          </div>
+          <span id="attrSubtitle" class="t-muted text-[11px]">Hangi varlık sınıfı ne kadar etkiledi?</span>
+        </div>
+        <div id="attrGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-2 lg:gap-3"></div>
       </div>
     </div>
 
@@ -392,25 +429,34 @@
     <!-- 3. Varlıklar Sekmesi -->
     <section id="tab-assets" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
       <div class="card p-4 lg:p-6">
-        <div class="flex justify-between items-center mb-3">
-          <h2 class="t-primary text-base font-bold">Döviz Varlıkları</h2>
-          <span id="fxTotalBadge" class="text-xs sm:text-sm font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
+        <div class="flex justify-between items-start gap-2 mb-3">
+          <div>
+            <h2 class="t-primary text-base font-bold">Döviz Varlıkları</h2>
+            <p id="fxTotalPnlSub" class="t-muted text-xs mt-0.5">Maliyet bazlı net kâr/zarar</p>
+          </div>
+          <span id="fxTotalBadge" class="text-xs sm:text-sm font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
         </div>
         <div id="fxList" class="divide-y b-soft"></div>
       </div>
 
       <div class="card p-4 lg:p-6">
-        <div class="flex justify-between items-center mb-3">
-          <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
-          <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
+        <div class="flex justify-between items-start gap-2 mb-3">
+          <div>
+            <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
+            <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">Dönemsel değer değişimi</p>
+          </div>
+          <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
         </div>
         <div id="goldList" class="divide-y b-soft"></div>
       </div>
 
       <div class="card p-4 lg:p-6">
-        <div class="flex justify-between items-center mb-3">
-          <h2 class="t-primary text-base font-bold">Nakit TL Bakiyeleri</h2>
-          <span id="cashTotalBadge" class="text-xs sm:text-sm font-bold text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg tabular-nums">₺0,00</span>
+        <div class="flex justify-between items-start gap-2 mb-3">
+          <div>
+            <h2 class="t-primary text-base font-bold">Nakit TL Bakiyeleri</h2>
+            <p class="t-muted text-xs mt-0.5">Kurum bazlı likit bakiye</p>
+          </div>
+          <span id="cashTotalBadge" class="text-xs sm:text-sm font-bold text-blue-500 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
         </div>
         <div id="cashList" class="divide-y b-soft"></div>
       </div>
@@ -556,7 +602,7 @@
           <input id="f-qty" type="number" step="any" placeholder="0" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
         <div>
-          <label class="t-muted text-xs">Birim Maliyet (Fon)</label>
+          <label class="t-muted text-xs">Birim Maliyet (TL)</label>
           <input id="f-price" type="number" step="any" placeholder="Opsiyonel" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
 
@@ -597,9 +643,12 @@
     let showZeroCustody = false;
     let txClassFilter = 'ALL';
     let currentRange = '1W';
+    let selectedAttrPeriod = 'daily'; // 'daily' | 'weekly' | 'monthly' | 'total'
+    let selectedFundPeriod = 'total'; // 'daily' | 'weekly' | 'monthly' | 'total'
     let allocChartObj = null;
     let histChartObj = null;
     let cleanHistorySeries = [];
+    let periodBaselines = {};
 
     function getCssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -805,12 +854,24 @@
     function formatMoney(tryAmount, forceCurrency) {
       if (isPrivate) return '••••••';
       const cur = forceCurrency || displayCurrency;
-      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 50.95;
+      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 51.01;
       if (cur === 'USD') {
         const usdVal = Number(tryAmount || 0) / usdRate;
         return '$' + usdVal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
       return '₺' + Number(tryAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatSignedMoney(diffTry) {
+      if (isPrivate) return '••••••';
+      const sign = diffTry > 0.01 ? '+' : (diffTry < -0.01 ? '-' : '');
+      return sign + formatMoney(Math.abs(diffTry));
+    }
+
+    function formatSignedPct(pctRatio) {
+      const pct = pctRatio * 100;
+      const sign = pct > 0.005 ? '+' : (pct < -0.005 ? '-' : '');
+      return sign + '%' + Math.abs(pct).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function formatQty(val, decimals = 2) {
@@ -940,41 +1001,224 @@
       subEl.innerText = subNote || '';
 
       if (diffTry > 0.01) {
-        valEl.className = 'text-sm sm:text-base lg:text-lg font-bold text-emerald-500 mt-1 whitespace-nowrap tabular-nums';
+        valEl.className = 'text-sm sm:text-base font-bold text-emerald-500 mt-1 whitespace-nowrap tabular-nums';
         pctEl.className = 'text-xs font-semibold text-emerald-500 mt-0.5 whitespace-nowrap tabular-nums';
       } else if (diffTry < -0.01) {
-        valEl.className = 'text-sm sm:text-base lg:text-lg font-bold text-rose-500 mt-1 whitespace-nowrap tabular-nums';
+        valEl.className = 'text-sm sm:text-base font-bold text-rose-500 mt-1 whitespace-nowrap tabular-nums';
         pctEl.className = 'text-xs font-semibold text-rose-500 mt-0.5 whitespace-nowrap tabular-nums';
       } else {
-        valEl.className = 't-primary text-sm sm:text-base lg:text-lg font-bold mt-1 whitespace-nowrap tabular-nums';
+        valEl.className = 't-primary text-sm sm:text-base font-bold mt-1 whitespace-nowrap tabular-nums';
         pctEl.className = 't-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums';
       }
     }
 
-    function computePeriodChanges(currentTotal, series) {
+    function getCurrentClassTotals(data) {
+      const res = { funds: 0, gold: 0, fx: 0, cash: 0 };
+      (data.allocation || []).forEach(a => {
+        const nm = String(a.name || '').toLowerCase();
+        if (nm.indexOf('fon') !== -1) res.funds = Number(a.value) || 0;
+        else if (nm.indexOf('altın') !== -1 || nm.indexOf('altin') !== -1) res.gold = Number(a.value) || 0;
+        else if (nm.indexOf('döviz') !== -1 || nm.indexOf('doviz') !== -1) res.fx = Number(a.value) || 0;
+        else if (nm.indexOf('nakit') !== -1 || nm === 'tl') res.cash = Number(a.value) || 0;
+      });
+      return res;
+    }
+
+    function computePeriodChanges(data, series) {
+      const currentTotal = data.totalValue;
+      const curClasses = getCurrentClassTotals(data);
       const now = new Date();
       const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
       const weekAgo = new Date(now.getTime() - 7 * 86400000);
       const monthAgo = new Date(now.getTime() - 30 * 86400000);
 
-      const firstBasePoint = series.length > 0 ? series[0] : { dt: BASE_DATE, total: currentTotal };
+      const fallbackPoint = {
+        dt: BASE_DATE,
+        total: currentTotal,
+        gold: curClasses.gold,
+        funds: curClasses.funds,
+        fx: curClasses.fx,
+        cash: curClasses.cash,
+        fundMap: null
+      };
+
+      const firstBasePoint = series.length > 0 ? series[0] : fallbackPoint;
       const spanDays = (now.getTime() - firstBasePoint.dt.getTime()) / 86400000;
 
       const todayPoints = series.filter(p => p.dt >= startOfToday);
       const beforeTodayPoints = series.filter(p => p.dt < startOfToday);
-      const dailyBase = beforeTodayPoints.length > 0
-        ? beforeTodayPoints[beforeTodayPoints.length - 1].total
-        : (todayPoints.length > 0 ? todayPoints[0].total : currentTotal);
+      const dailyBasePt = beforeTodayPoints.length > 0
+        ? beforeTodayPoints[beforeTodayPoints.length - 1]
+        : (todayPoints.length > 0 ? todayPoints[0] : firstBasePoint);
 
       const weeklyCandidates = series.filter(p => p.dt >= weekAgo);
-      const weeklyBase = weeklyCandidates.length > 0 ? weeklyCandidates[0].total : firstBasePoint.total;
+      const weeklyBasePt = weeklyCandidates.length > 0 ? weeklyCandidates[0] : firstBasePoint;
 
       const monthlyCandidates = series.filter(p => p.dt >= monthAgo);
-      const monthlyBase = monthlyCandidates.length > 0 ? monthlyCandidates[0].total : firstBasePoint.total;
+      const monthlyBasePt = monthlyCandidates.length > 0 ? monthlyCandidates[0] : firstBasePoint;
 
-      updateChangeBox('daily', currentTotal - dailyBase, dailyBase, 'Bugün');
-      updateChangeBox('weekly', currentTotal - weeklyBase, weeklyBase, spanDays < 7 ? "05.12'den beri" : 'Son 7 gün');
-      updateChangeBox('monthly', currentTotal - monthlyBase, monthlyBase, spanDays < 30 ? "05.12'den beri" : 'Son 30 gün');
+      periodBaselines = {
+        daily: { label: 'Günlük', sub: 'Bugün', pt: dailyBasePt },
+        weekly: { label: 'Haftalık', sub: spanDays < 7 ? "05.12'den beri" : 'Son 7 gün', pt: weeklyBasePt },
+        monthly: { label: 'Aylık', sub: spanDays < 30 ? "05.12'den beri" : 'Son 30 gün', pt: monthlyBasePt },
+        total: { label: 'Toplam (05.12 Baz)', sub: "05.12.2026'dan beri", pt: firstBasePoint }
+      };
+
+      updateChangeBox('daily', currentTotal - dailyBasePt.total, dailyBasePt.total, periodBaselines.daily.sub);
+      updateChangeBox('weekly', currentTotal - weeklyBasePt.total, weeklyBasePt.total, periodBaselines.weekly.sub);
+      updateChangeBox('monthly', currentTotal - monthlyBasePt.total, monthlyBasePt.total, periodBaselines.monthly.sub);
+      updateChangeBox('total', currentTotal - firstBasePoint.total, firstBasePoint.total, periodBaselines.total.sub);
+    }
+
+    function selectAttributionPeriod(periodKey) {
+      selectedAttrPeriod = periodKey;
+      ['daily', 'weekly', 'monthly', 'total'].forEach(k => {
+        const box = document.getElementById('box-' + k);
+        if (box) {
+          box.classList.toggle('period-box-active', k === periodKey);
+        }
+      });
+      renderAttributionStrip();
+    }
+
+    function renderAttributionStrip() {
+      if (!appData || !periodBaselines[selectedAttrPeriod]) return;
+      const info = periodBaselines[selectedAttrPeriod];
+      const basePt = info.pt;
+      const cur = getCurrentClassTotals(appData);
+
+      document.getElementById('attrTitle').innerText = `${info.label} Değişim Katkı Analizi`;
+      document.getElementById('attrSubtitle').innerText = `${info.sub} varlık sınıfı bazında etki`;
+
+      const items = [
+        { name: 'Yatırım Fonları', color: '#3b82f6', curVal: cur.funds, baseVal: basePt.funds || cur.funds },
+        { name: 'Altın', color: '#f59e0b', curVal: cur.gold, baseVal: basePt.gold || cur.gold },
+        { name: 'Döviz', color: '#10b981', curVal: cur.fx, baseVal: basePt.fx || cur.fx },
+        { name: 'Nakit TL', color: '#8b5cf6', curVal: cur.cash, baseVal: basePt.cash || cur.cash }
+      ];
+
+      document.getElementById('attrGrid').innerHTML = items.map(it => {
+        const diff = it.curVal - it.baseVal;
+        const pct = it.baseVal > 0 ? (diff / it.baseVal) : 0;
+        const colorCls = diff > 0.01 ? 'text-emerald-500' : (diff < -0.01 ? 'text-rose-500' : 't-primary');
+        return `
+          <div class="sub-box rounded-xl px-3 py-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${it.color}"></span>
+                <span class="t-secondary text-xs font-semibold truncate">${it.name}</span>
+              </div>
+              <span class="text-[11px] font-bold ${colorCls} tabular-nums shrink-0">${formatSignedPct(pct)}</span>
+            </div>
+            <div class="text-sm font-extrabold ${colorCls} mt-1 tabular-nums">${formatSignedMoney(diff)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setFundPeriod(periodKey) {
+      selectedFundPeriod = periodKey;
+      renderFundsTab();
+    }
+
+    function findBaselineFundMap(periodKey) {
+      if (periodKey === 'total') return null;
+      const info = periodBaselines[periodKey];
+      if (!info) return null;
+
+      // Seçili periyot başlangıç tarihinden itibaren fundMap kaydı içeren ilk satırı bul
+      const targetDt = info.pt.dt;
+      const candidate = cleanHistorySeries.find(p => p.dt >= targetDt && p.fundMap && Object.keys(p.fundMap).length > 0);
+      return candidate ? candidate.fundMap : null;
+    }
+
+    function renderFundsTab() {
+      if (!appData) return;
+      const totalFundsTry = appData.funds.reduce((s, f) => s + f.marketValue, 0);
+      const baseMap = findBaselineFundMap(selectedFundPeriod);
+
+      const periodLabels = {
+        daily: 'Günlük Net Getiri',
+        weekly: 'Haftalık Net Getiri',
+        monthly: 'Aylık Net Getiri',
+        total: 'Toplam Net Getiri (Maliyet Bazlı)'
+      };
+
+      const computedFunds = appData.funds.map(f => {
+        if (selectedFundPeriod === 'total' || !baseMap || baseMap[f.code] === undefined) {
+          const fallbackNote = (selectedFundPeriod !== 'total' && !baseMap) ? ' (Maliyet bazlı)' : '';
+          return {
+            ...f,
+            dispPnl: f.pnl,
+            dispPct: f.pnlPct,
+            note: fallbackNote
+          };
+        }
+        const baseVal = Number(baseMap[f.code]) || f.marketValue;
+        const diff = f.marketValue - baseVal;
+        const pct = baseVal > 0 ? (diff / baseVal) : 0;
+        return {
+          ...f,
+          dispPnl: diff,
+          dispPct: pct,
+          note: ''
+        };
+      });
+
+      const periodPnlSum = computedFunds.reduce((s, f) => s + f.dispPnl, 0);
+      const sumColor = periodPnlSum > 0.01 ? 'text-emerald-500' : (periodPnlSum < -0.01 ? 'text-rose-500' : 't-primary');
+
+      document.getElementById('tab-funds').innerHTML = `
+        <div class="card p-4 lg:p-5 space-y-3.5">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <div class="t-muted text-xs">Toplam Fon Portföyü</div>
+              <div class="t-primary text-xl sm:text-2xl font-extrabold mt-0.5 tabular-nums">${formatMoney(totalFundsTry)}</div>
+            </div>
+            <div class="text-right">
+              <div class="t-muted text-xs">${periodLabels[selectedFundPeriod]}</div>
+              <div class="text-sm sm:text-base lg:text-lg font-bold ${sumColor} mt-0.5 tabular-nums">${formatSignedMoney(periodPnlSum)}</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t b-soft">
+            <span class="t-muted text-xs font-medium">Kâr / Zarar Dönemi:</span>
+            <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+              <button onclick="setFundPeriod('daily')" class="${selectedFundPeriod === 'daily' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Günlük</button>
+              <button onclick="setFundPeriod('weekly')" class="${selectedFundPeriod === 'weekly' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Haftalık</button>
+              <button onclick="setFundPeriod('monthly')" class="${selectedFundPeriod === 'monthly' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Aylık</button>
+              <button onclick="setFundPeriod('total')" class="${selectedFundPeriod === 'total' ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition">Toplam</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5">
+          ${computedFunds.map(f => {
+            const badgeCls = f.dispPnl >= 0
+              ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
+              : 'text-rose-500 bg-rose-500/10 border-rose-500/20';
+            const pnlTextCls = f.dispPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
+            return `
+              <div class="card p-4 lg:p-5 flex flex-col justify-between gap-3">
+                <div class="flex justify-between items-start gap-2">
+                  <div class="min-w-0">
+                    <div class="t-primary font-bold text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution}</span></div>
+                    <div class="t-muted text-xs sm:text-sm line-clamp-1 mt-0.5">${f.name}</div>
+                  </div>
+                  <span class="text-xs font-bold ${badgeCls} border px-2.5 py-0.5 rounded-lg shrink-0 tabular-nums">${formatSignedPct(f.dispPct)}</span>
+                </div>
+                <div class="pt-3 border-t b-soft flex justify-between items-end">
+                  <div class="t-muted text-xs">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
+                  <div class="text-right">
+                    <div class="t-primary font-bold text-base tabular-nums">${formatMoney(f.marketValue)}</div>
+                    <div class="text-xs ${pnlTextCls} font-semibold tabular-nums">${formatSignedMoney(f.dispPnl)}</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
     }
 
     function setHistoryRange(range) {
@@ -996,7 +1240,7 @@
       else if (currentRange === '1Y') cutoff = new Date(Math.max(BASE_DATE.getTime(), now.getTime() - 365 * 86400000));
 
       const filtered = cleanHistorySeries.filter(p => p.dt >= cutoff);
-      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 50.95;
+      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 51.01;
       const gridColor = getCssVar('--chart-grid');
       const tickColor = getCssVar('--chart-tick');
 
@@ -1194,6 +1438,8 @@
         document.getElementById('totalSecondary').innerText = formatMoney(data.totalValue, 'TRY') + ' TRY';
       }
 
+      const curClasses = getCurrentClassTotals(data);
+
       cleanHistorySeries = (data.history || [])
         .map(h => {
           const dt = parseHistDate(h.date);
@@ -1201,20 +1447,48 @@
             ? String(dt.getDate()).padStart(2, '0') + '.' + String(dt.getMonth() + 1).padStart(2, '0') + ' ' +
               String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0')
             : h.date;
-          return { dt: dt, label: shortLabel, total: Number(h.total) || 0 };
+          return {
+            dt: dt,
+            label: shortLabel,
+            total: Number(h.total) || 0,
+            gold: Number(h.gold) || 0,
+            funds: Number(h.funds) || 0,
+            fx: Number(h.fx) || 0,
+            cash: Number(h.cash) || 0,
+            fundMap: h.fundMap || null
+          };
         })
-        .filter(p => p.dt && p.dt >= BASE_DATE && p.total > 500000);
+        .filter(p => p.dt && p.dt >= BASE_DATE && p.total > 500000 && p.total < 4500000);
 
       if (cleanHistorySeries.length === 0) {
-        cleanHistorySeries.push({ dt: new Date(), label: '05.12 Baz', total: data.totalValue });
+        cleanHistorySeries.push({
+          dt: new Date(),
+          label: '05.12 Baz',
+          total: data.totalValue,
+          gold: curClasses.gold,
+          funds: curClasses.funds,
+          fx: curClasses.fx,
+          cash: curClasses.cash,
+          fundMap: null
+        });
       } else {
         const last = cleanHistorySeries[cleanHistorySeries.length - 1];
         if (Math.abs(last.total - data.totalValue) > 1) {
-          cleanHistorySeries.push({ dt: new Date(), label: 'Şimdi', total: data.totalValue });
+          cleanHistorySeries.push({
+            dt: new Date(),
+            label: 'Şimdi',
+            total: data.totalValue,
+            gold: curClasses.gold,
+            funds: curClasses.funds,
+            fx: curClasses.fx,
+            cash: curClasses.cash,
+            fundMap: null
+          });
         }
       }
 
-      computePeriodChanges(data.totalValue, cleanHistorySeries);
+      computePeriodChanges(data, cleanHistorySeries);
+      renderAttributionStrip();
       renderHistoryChart();
 
       const doughnutBorder = getCssVar('--doughnut-border');
@@ -1306,66 +1580,64 @@
         </div>
       `).join('');
 
-      document.getElementById('tab-funds').innerHTML = `
-        <div class="card p-4 lg:p-5 flex justify-between items-center">
-          <div>
-            <div class="t-muted text-xs">Toplam Fon Portföyü</div>
-            <div class="t-primary text-xl sm:text-2xl font-extrabold mt-0.5 tabular-nums">${formatMoney(totalFundsTry)}</div>
-          </div>
-          <div class="text-right">
-            <div class="t-muted text-xs">Toplam Net Getiri</div>
-            <div class="text-sm sm:text-base lg:text-lg font-bold text-emerald-500 mt-0.5 tabular-nums">+${formatMoney(totalFundsPnl)}</div>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5">
-          ${data.funds.map(f => `
-            <div class="card p-4 lg:p-5 flex flex-col justify-between gap-3">
-              <div class="flex justify-between items-start gap-2">
-                <div class="min-w-0">
-                  <div class="t-primary font-bold text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution}</span></div>
-                  <div class="t-muted text-xs sm:text-sm line-clamp-1 mt-0.5">${f.name}</div>
-                </div>
-                <span class="text-xs font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-lg shrink-0">+%${(f.pnlPct * 100).toFixed(2)}</span>
-              </div>
-              <div class="pt-3 border-t b-soft flex justify-between items-end">
-                <div class="t-muted text-xs">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
-                <div class="text-right">
-                  <div class="t-primary font-bold text-base tabular-nums">${formatMoney(f.marketValue)}</div>
-                  <div class="text-xs text-emerald-500 font-semibold tabular-nums">+${formatMoney(f.pnl)}</div>
-                </div>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `;
+      renderFundsTab();
 
+      // Döviz & Altın & Nakit Sekmesi
       const fxSum = data.fx.reduce((s, x) => s + x.value, 0);
+      const fxTrackedPnl = data.fx.reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
       const goldSum = data.gold.reduce((s, g) => s + g.value, 0);
       const cashSum = (data.cash || []).reduce((s, c) => s + c.amount, 0);
 
       document.getElementById('fxTotalBadge').innerText = formatMoney(fxSum);
+      const fxPnlSubEl = document.getElementById('fxTotalPnlSub');
+      const fxPnlColor = fxTrackedPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      fxPnlSubEl.innerHTML = `Maliyet bazlı net: <span class="font-bold ${fxPnlColor}">${formatSignedMoney(fxTrackedPnl)}</span>`;
+
       document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
+      const goldDailyDiff = curClasses.gold - (periodBaselines.daily ? periodBaselines.daily.pt.gold : curClasses.gold);
+      const goldDailyColor = goldDailyDiff >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      document.getElementById('goldPeriodSub').innerHTML = `Bugün: <span class="font-bold ${goldDailyColor}">${formatSignedMoney(goldDailyDiff)}</span>`;
+
       document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
 
-      document.getElementById('fxList').innerHTML = data.fx.map(x => `
-        <div class="py-3.5 flex justify-between items-center gap-2">
-          <div class="min-w-0">
-            <div class="t-primary font-bold text-sm">${x.code} <span class="t-muted text-xs font-normal">• ${x.name}</span></div>
-            <div class="t-muted text-xs mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
+      document.getElementById('fxList').innerHTML = data.fx.map(x => {
+        const hasPnl = x.pnl !== null && x.pnl !== undefined && x.avgCost;
+        const pnlCls = hasPnl ? (x.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
+        return `
+          <div class="py-3.5 flex justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="t-primary font-bold text-sm">${x.code} <span class="t-muted text-xs font-normal">• ${x.name}</span></div>
+              <div class="t-muted text-xs mt-0.5">${formatQty(x.amount, 2)} adet • Kur: ₺${x.rate.toFixed(4)}</div>
+              ${hasPnl ? `<div class="t-muted text-[11px] mt-0.5">Ort. Maliyet: ₺${Number(x.avgCost).toFixed(4)}</div>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(x.value)}</div>
+              ${hasPnl ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(x.pnl)} (${formatSignedPct(x.pnlPct)})</div>` : ''}
+            </div>
           </div>
-          <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(x.value)}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
-      document.getElementById('goldList').innerHTML = data.gold.map(g => `
-        <div class="py-3.5 flex justify-between items-center gap-2">
-          <div class="min-w-0">
-            <div class="t-primary font-bold text-sm">${g.code} <span class="t-muted text-xs font-normal">• ${g.name}</span></div>
-            <div class="t-muted text-xs mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+      document.getElementById('goldList').innerHTML = data.gold.map(g => {
+        const sharePct = goldSum > 0 ? ((g.value / goldSum) * 100).toFixed(1) : '0.0';
+        const hasPnl = g.pnl !== null && g.pnl !== undefined && g.avgCost;
+        const pnlCls = hasPnl ? (g.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
+        return `
+          <div class="py-3.5 flex justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="t-primary font-bold text-sm">${g.code} <span class="t-muted text-xs font-normal">• ${g.name}</span></div>
+              <div class="t-muted text-xs mt-0.5">${formatQty(g.amount, 2)} • Birim: ₺${g.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(g.value)}</div>
+              ${hasPnl
+                ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(g.pnl)} (${formatSignedPct(g.pnlPct)})</div>`
+                : `<div class="t-muted text-[11px] tabular-nums mt-0.5">Altın Payı: %${sharePct}</div>`
+              }
+            </div>
           </div>
-          <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums shrink-0">${formatMoney(g.value)}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       document.getElementById('cashList').innerHTML = (data.cash || []).map(c => `
         <div class="py-3.5 flex justify-between items-center">
