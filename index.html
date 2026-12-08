@@ -292,13 +292,13 @@
 
     <!-- Masaüstü Sekme Menüsü -->
     <nav class="hidden lg:block border-t b-soft px-8 py-2.5">
-      <div class="w-full max-w-[1720px] mx-auto">
-        <div class="inline-flex gap-1 sub-box p-1 rounded-xl text-sm font-bold">
-          <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 px-6 rounded-lg transition text-center">Genel</button>
-          <button id="nav-funds" onclick="switchTab('funds')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">Fonlar</button>
-          <button id="nav-assets" onclick="switchTab('assets')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">Varlıklar</button>
-          <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">Saklama</button>
-          <button id="nav-history" onclick="switchTab('history')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">İşlemler</button>
+      <div class="w-full max-w-[1720px] mx-auto flex justify-center">
+        <div class="inline-flex gap-1.5 sub-box p-1 rounded-xl text-sm font-bold">
+          <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 px-7 rounded-lg transition text-center">Genel</button>
+          <button id="nav-funds" onclick="switchTab('funds')" class="t-muted hover:t-primary py-2 px-7 rounded-lg transition text-center">Fonlar</button>
+          <button id="nav-assets" onclick="switchTab('assets')" class="t-muted hover:t-primary py-2 px-7 rounded-lg transition text-center">Varlıklar</button>
+          <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 px-7 rounded-lg transition text-center">Saklama</button>
+          <button id="nav-history" onclick="switchTab('history')" class="t-muted hover:t-primary py-2 px-7 rounded-lg transition text-center">İşlemler</button>
         </div>
       </div>
     </nav>
@@ -479,12 +479,12 @@
         </div>
 
         <div class="lg:col-span-7 card p-4 lg:p-6 flex flex-col justify-between space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
+          <div class="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+            <div class="min-w-0">
               <h2 class="t-primary text-base font-bold">Portföy Gelişim Eğrisi</h2>
-              <p id="histChartSub" class="t-muted text-xs">Tarihçe kayıtlarına göre toplam değer değişimi</p>
+              <p id="histChartSub" class="t-muted text-xs truncate">Tarihçe kayıtlarına göre toplam değer değişimi</p>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
               <!-- Grafik Modu Seçici: Toplam / Organik Kâr (TWR) / Yığılmış / Sınıflar -->
               <div class="inline-flex sub-box p-0.5 rounded-xl text-xs font-semibold">
                 <button id="cmode-total" onclick="setChartMode('total')" class="range-active px-2.5 py-1 rounded-lg transition">Toplam</button>
@@ -502,7 +502,7 @@
             </div>
           </div>
 
-          <div class="h-60 lg:h-64">
+          <div class="relative h-60 lg:h-64 w-full overflow-hidden">
             <canvas id="histChart"></canvas>
           </div>
 
