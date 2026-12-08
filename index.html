@@ -1749,13 +1749,27 @@
       renderAssetsTab();
     }
 
-    function findBaselineFundMap(periodKey) {
+    function findBaselineFundRecord(periodKey) {
       if (periodKey === 'total') return null;
       const info = periodBaselines[periodKey];
       if (!info) return null;
+
       const targetDt = info.pt.dt;
-      const candidate = cleanHistorySeries.find(p => p.dt >= targetDt && p.fundMap && Object.keys(p.fundMap).length > 0);
-      return candidate ? candidate.fundMap : null;
+      const validPoints = cleanHistorySeries.filter(p => p.fundMap && Object.keys(p.fundMap).length > 0);
+      if (validPoints.length === 0) return null;
+
+      // Hedef tarihe en yakın geçmiş (<= targetDt) kaydı ara; yoksa targetDt sonrasındaki ilk kaydı al
+      let candidate = null;
+      for (let i = validPoints.length - 1; i >= 0; i--) {
+        if (validPoints[i].dt <= targetDt) {
+          candidate = validPoints[i];
+          break;
+        }
+      }
+      if (!candidate) {
+        candidate = validPoints.find(p => p.dt >= targetDt) || validPoints[0];
+      }
+      return candidate;
     }
 
     function renderFundsTab() {
@@ -1763,11 +1777,8 @@
       const fundsList = state.appData.funds || [];
       const totalFundsTry = fundsList.reduce((s, f) => s + f.marketValue, 0);
       const totalFundsCost = fundsList.reduce((s, f) => s + (Number(f.totalCost) || (f.marketValue - f.pnl)), 0);
-      const baseMap = findBaselineFundMap(state.selectedFundPeriod);
-
-      // Dinamik ilk tarihçe kaydı süresini kullan (sabit FUNDS_BUY_DATE kaldırıldı)
-      const now = new Date();
-      const elapsedDaysSinceBase = Math.max(1, (now.getTime() - dynamicBaseDate.getTime()) / 86400000);
+      const baseRecord = findBaselineFundRecord(state.selectedFundPeriod);
+      const baseMap = baseRecord ? baseRecord.fundMap : null;
 
       const periodLabels = {
         daily: 'Günlük Net Getiri',
@@ -1776,27 +1787,25 @@
         total: 'Toplam Net Getiri (Maliyet Bazlı)'
       };
 
+      const baseDateTag = (state.selectedFundPeriod !== 'total' && baseRecord && baseRecord.dt)
+        ? ` (Baz: ${String(baseRecord.dt.getDate()).padStart(2, '0')}.${String(baseRecord.dt.getMonth() + 1).padStart(2, '0')} ${String(baseRecord.dt.getHours()).padStart(2, '0')}:${String(baseRecord.dt.getMinutes()).padStart(2, '0')})`
+        : '';
+
       const computedFunds = fundsList.map(f => {
         const costVal = Number(f.totalCost) || Math.max(0, Number(f.marketValue) - Number(f.pnl));
         if (state.selectedFundPeriod === 'total') {
-          return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct };
+          return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct, hasPeriodData: true };
         }
 
-        if (baseMap && baseMap[f.code] !== undefined && Math.abs(f.marketValue - Number(baseMap[f.code])) > 0.01) {
+        if (baseMap && baseMap[f.code] !== undefined) {
           const baseVal = Number(baseMap[f.code]);
           const diff = f.marketValue - baseVal;
           const pct = baseVal > 0 ? (diff / baseVal) : 0;
-          return { ...f, costVal, dispPnl: diff, dispPct: pct };
+          return { ...f, costVal, dispPnl: diff, dispPct: pct, hasPeriodData: true };
         }
 
-        if (state.selectedFundPeriod === 'daily') {
-          const dailyPnl = f.pnl / elapsedDaysSinceBase;
-          const prevVal = f.marketValue - dailyPnl;
-          const dailyPct = prevVal > 0 ? (dailyPnl / prevVal) : 0;
-          return { ...f, costVal, dispPnl: dailyPnl, dispPct: dailyPct };
-        }
-
-        return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct };
+        // Geçmiş snapshot kaydı henüz yoksa toplam kârı yanlışlıkla basmak yerine 0 göster
+        return { ...f, costVal, dispPnl: 0, dispPct: 0, hasPeriodData: false };
       });
 
       computedFunds.sort((a, b) => {
@@ -1816,7 +1825,7 @@
               <div class="t-primary text-xl sm:text-2xl font-extrabold mt-0.5 whitespace-nowrap tabular-nums">${formatMoney(totalFundsTry)}</div>
             </div>
             <div class="sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 b-soft flex sm:block items-baseline justify-between gap-2">
-              <div class="t-muted text-xs">${periodLabels[state.selectedFundPeriod]}</div>
+              <div class="t-muted text-xs">${periodLabels[state.selectedFundPeriod]}<span class="opacity-75">${baseDateTag}</span></div>
               <div class="text-base sm:text-base lg:text-lg font-bold ${sumColor} sm:mt-0.5 whitespace-nowrap tabular-nums">${formatSignedMoney(periodPnlSum)}</div>
             </div>
           </div>
@@ -1845,10 +1854,14 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5">
           ${computedFunds.map(f => {
-            const badgeCls = f.dispPnl >= 0
-              ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
-              : 'text-rose-500 bg-rose-500/10 border-rose-500/20';
-            const pnlTextCls = f.dispPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
+            const badgeCls = !f.hasPeriodData
+              ? 't-muted bg-slate-500/10 border-slate-500/20'
+              : (f.dispPnl >= 0
+                ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
+                : 'text-rose-500 bg-rose-500/10 border-rose-500/20');
+            const pnlTextCls = !f.hasPeriodData
+              ? 't-muted'
+              : (f.dispPnl >= 0 ? 'text-emerald-500' : 'text-rose-500');
 
             return `
               <div class="card p-4 lg:p-5 flex flex-col justify-between gap-3">
@@ -1857,7 +1870,7 @@
                     <div class="t-primary font-bold text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution || 'İş Bankası'}</span></div>
                     <div class="t-muted text-xs sm:text-sm line-clamp-1 mt-0.5">${f.name}</div>
                   </div>
-                  <span class="text-xs font-bold ${badgeCls} border px-2.5 py-0.5 rounded-lg shrink-0 tabular-nums">${formatSignedPct(f.dispPct)}</span>
+                  <span class="text-xs font-bold ${badgeCls} border px-2.5 py-0.5 rounded-lg shrink-0 tabular-nums">${f.hasPeriodData ? formatSignedPct(f.dispPct) : 'Veri yok'}</span>
                 </div>
 
                 <div class="sub-box rounded-xl p-2.5">
@@ -1868,7 +1881,7 @@
                   <div class="t-muted text-xs whitespace-nowrap">${formatQty(f.lots, 0)} lot • ₺${f.price.toFixed(4)}</div>
                   <div class="text-right shrink-0">
                     <div class="t-primary font-bold text-base whitespace-nowrap tabular-nums">${formatMoney(f.marketValue)}</div>
-                    <div class="text-xs ${pnlTextCls} font-semibold whitespace-nowrap tabular-nums">${formatSignedMoney(f.dispPnl)}</div>
+                    <div class="text-xs ${pnlTextCls} font-semibold whitespace-nowrap tabular-nums">${f.hasPeriodData ? formatSignedMoney(f.dispPnl) : 'Geçmiş kayıt bekleniyor'}</div>
                   </div>
                 </div>
               </div>
