@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1120" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -80,6 +80,12 @@
       border-bottom: 1px solid var(--border-main);
     }
 
+    .mobile-bottom-nav {
+      background: var(--bg-header);
+      border-top: 1px solid var(--border-main);
+      padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+    }
+
     .card {
       background: var(--bg-card);
       border: 1px solid var(--border-main);
@@ -122,6 +128,13 @@
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
     }
 
+    .mob-nav-active {
+      color: #3b82f6 !important;
+    }
+    .mob-nav-active .mob-nav-pill {
+      background: rgba(59, 130, 246, 0.15);
+    }
+
     .range-active {
       background: #2563eb;
       color: #ffffff !important;
@@ -143,7 +156,7 @@
     }
   </script>
 </head>
-<body class="pb-16">
+<body class="pb-24 lg:pb-16">
   <!-- Giriş / Kurulum Ekranı -->
   <div id="loginView" class="hidden fixed inset-0 z-50 bg-[#0b1120] flex items-center justify-center p-5">
     <div class="bg-[#131c31] border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
@@ -248,37 +261,87 @@
       </div>
     </div>
 
-    <!-- Mobil Canlı Kur Şeridi -->
-    <div class="lg:hidden border-t b-soft px-3 py-1.5">
-      <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="sub-box rounded-lg py-1.5 px-1.5">
-          <div class="t-muted text-[10px] font-semibold">USD / TRY</div>
-          <div id="tk-usd" class="t-primary text-xs font-bold tabular-nums mt-0.5">--</div>
+    <!-- Mobil Canlı Kur Şeridi (Kompakt Tek Satır) -->
+    <div class="lg:hidden border-t b-soft px-3 py-1">
+      <div class="grid grid-cols-3 divide-x b-soft text-center">
+        <div class="px-1 flex items-center justify-center gap-1">
+          <span class="t-muted text-[10px] font-semibold">USD</span>
+          <span id="tk-usd" class="t-primary text-[11px] font-bold tabular-nums">--</span>
         </div>
-        <div class="sub-box rounded-lg py-1.5 px-1.5">
-          <div class="t-muted text-[10px] font-semibold">EUR / TRY</div>
-          <div id="tk-eur" class="t-primary text-xs font-bold tabular-nums mt-0.5">--</div>
+        <div class="px-1 flex items-center justify-center gap-1">
+          <span class="t-muted text-[10px] font-semibold">EUR</span>
+          <span id="tk-eur" class="t-primary text-[11px] font-bold tabular-nums">--</span>
         </div>
-        <div class="sub-box rounded-lg py-1.5 px-1.5">
-          <div class="t-muted text-[10px] font-semibold">24K GRAM</div>
-          <div id="tk-gold" class="text-xs font-bold text-amber-500 tabular-nums mt-0.5">--</div>
+        <div class="px-1 flex items-center justify-center gap-1">
+          <span class="t-muted text-[10px] font-semibold">24K</span>
+          <span id="tk-gold" class="text-[11px] font-bold text-amber-500 tabular-nums">--</span>
         </div>
       </div>
     </div>
 
-    <!-- Sekme Menüsü -->
-    <nav class="border-t b-soft px-3 lg:px-8 py-2 lg:py-2.5">
+    <!-- Masaüstü Sekme Menüsü (Mobilde alttaki fixed menüye taşındı) -->
+    <nav class="hidden lg:block border-t b-soft px-8 py-2.5">
       <div class="w-full max-w-[1720px] mx-auto">
-        <div class="grid grid-cols-5 lg:inline-flex gap-1 sub-box p-1 rounded-xl text-xs lg:text-sm font-bold">
-          <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 lg:px-6 rounded-lg transition text-center">Genel</button>
-          <button id="nav-funds" onclick="switchTab('funds')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Fonlar</button>
-          <button id="nav-assets" onclick="switchTab('assets')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Varlıklar</button>
-          <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">Saklama</button>
-          <button id="nav-history" onclick="switchTab('history')" class="t-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center">İşlemler</button>
+        <div class="inline-flex gap-1 sub-box p-1 rounded-xl text-sm font-bold">
+          <button id="nav-overview" onclick="switchTab('overview')" class="tab-btn-active py-2 px-6 rounded-lg transition text-center">Genel</button>
+          <button id="nav-funds" onclick="switchTab('funds')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">Fonlar</button>
+          <button id="nav-assets" onclick="switchTab('assets')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">Varlıklar</button>
+          <button id="nav-custody" onclick="switchTab('custody')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">Saklama</button>
+          <button id="nav-history" onclick="switchTab('history')" class="t-muted hover:t-primary py-2 px-6 rounded-lg transition text-center">İşlemler</button>
         </div>
       </div>
     </nav>
   </header>
+
+  <!-- Mobil Alt Navigasyon Barı (Seçenek C) -->
+  <nav class="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur px-1.5 pt-1.5">
+    <div class="grid grid-cols-5 gap-0.5 text-[10px] font-bold">
+      <button id="mnav-overview" onclick="switchTab('overview')" class="mob-nav-active flex flex-col items-center justify-center py-1 rounded-xl transition">
+        <span class="mob-nav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+        </span>
+        <span class="mt-0.5">Genel</span>
+      </button>
+
+      <button id="mnav-funds" onclick="switchTab('funds')" class="t-muted flex flex-col items-center justify-center py-1 rounded-xl transition">
+        <span class="mob-nav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+          </svg>
+        </span>
+        <span class="mt-0.5">Fonlar</span>
+      </button>
+
+      <button id="mnav-assets" onclick="switchTab('assets')" class="t-muted flex flex-col items-center justify-center py-1 rounded-xl transition">
+        <span class="mob-nav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </span>
+        <span class="mt-0.5">Varlıklar</span>
+      </button>
+
+      <button id="mnav-custody" onclick="switchTab('custody')" class="t-muted flex flex-col items-center justify-center py-1 rounded-xl transition">
+        <span class="mob-nav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </span>
+        <span class="mt-0.5">Saklama</span>
+      </button>
+
+      <button id="mnav-history" onclick="switchTab('history')" class="t-muted flex flex-col items-center justify-center py-1 rounded-xl transition">
+        <span class="mob-nav-pill px-3 py-1 rounded-full transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+          </svg>
+        </span>
+        <span class="mt-0.5">İşlemler</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- Skeleton Yükleme -->
   <div id="skeletonView" class="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-4 lg:pt-6 space-y-4">
@@ -299,9 +362,24 @@
   </div>
 
   <!-- Ana İçerik -->
-  <main id="mainView" class="hidden w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-4 lg:pt-6 space-y-4 lg:space-y-6">
-    <!-- Üst Özet Kartı -->
-    <div class="card hero-card p-4 lg:p-6 space-y-4">
+  <main id="mainView" class="hidden w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-3.5 lg:pt-6 space-y-3.5 lg:space-y-6">
+    <!-- Mobil Mini Özet Şeridi (Seçenek A: Sadece mobilde ve Genel dışındaki sekmelerde görünür) -->
+    <div id="mobileMiniHero" onclick="switchTab('overview')" class="hidden lg:hidden card hero-card px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="t-muted text-[10px] font-semibold uppercase tracking-wider">Toplam Portföy</span>
+          <span id="miniDailyPct" class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-500 tabular-nums">%0,00</span>
+        </div>
+        <div id="miniTotalVal" class="t-primary text-base font-extrabold tabular-nums truncate mt-0.5">₺0,00</div>
+      </div>
+      <div class="text-right shrink-0">
+        <div class="t-muted text-[10px] font-semibold">Günlük Değişim</div>
+        <div id="miniDailyDiff" class="t-primary text-xs font-bold tabular-nums mt-0.5">₺0,00</div>
+      </div>
+    </div>
+
+    <!-- Üst Tam Özet Kartı (Mobilde yalnızca Genel sekmesinde görünür, Web'de her zaman görünür) -->
+    <div id="fullHeroCard" class="card hero-card p-4 lg:p-6 space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
         <div class="lg:col-span-4 flex items-start justify-between lg:block gap-2">
           <div>
@@ -668,6 +746,7 @@
     let scriptUrl = localStorage.getItem('pf_script_url') || '';
     let apiToken = localStorage.getItem('pf_api_token') || '';
     let appData = null;
+    let activeTab = 'overview';
     let displayCurrency = localStorage.getItem('pf_currency') || 'TRY';
     let isPrivate = localStorage.getItem('pf_privacy') === 'true';
     let showZeroCustody = false;
@@ -1005,14 +1084,44 @@
       }
     }
 
+    function updateHeroVisibility() {
+      const fullHero = document.getElementById('fullHeroCard');
+      const miniHero = document.getElementById('mobileMiniHero');
+      if (!fullHero || !miniHero) return;
+
+      if (activeTab === 'overview') {
+        fullHero.classList.remove('hidden');
+        miniHero.classList.add('hidden');
+      } else {
+        // Mobilde büyük kartı gizle, masaüstünde (lg:block) açık tut
+        fullHero.className = 'hidden lg:block card hero-card p-4 lg:p-6 space-y-4';
+        // Mobilde tek satırlık mini özeti göster, masaüstünde (lg:hidden) gizle
+        miniHero.className = 'lg:hidden card hero-card px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition';
+      }
+    }
+
     function switchTab(t) {
+      activeTab = t;
       ['overview', 'funds', 'assets', 'custody', 'history'].forEach(k => {
         document.getElementById('tab-' + k).classList.toggle('hidden', k !== t);
+
         const navBtn = document.getElementById('nav-' + k);
-        navBtn.className = k === t
-          ? 'tab-btn-active py-2 lg:px-6 rounded-lg transition text-center'
-          : 't-muted hover:t-primary py-2 lg:px-6 rounded-lg transition text-center';
+        if (navBtn) {
+          navBtn.className = k === t
+            ? 'tab-btn-active py-2 px-6 rounded-lg transition text-center'
+            : 't-muted hover:t-primary py-2 px-6 rounded-lg transition text-center';
+        }
+
+        const mNavBtn = document.getElementById('mnav-' + k);
+        if (mNavBtn) {
+          mNavBtn.className = k === t
+            ? 'mob-nav-active flex flex-col items-center justify-center py-1 rounded-xl transition'
+            : 't-muted flex flex-col items-center justify-center py-1 rounded-xl transition';
+        }
       });
+
+      updateHeroVisibility();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function openModal() {
@@ -1101,9 +1210,11 @@
       const pct = baseTry > 0 ? (diffTry / baseTry) * 100 : 0;
       const sign = diffTry > 0.01 ? '+' : (diffTry < -0.01 ? '-' : '');
       const absDiff = Math.abs(diffTry);
+      const formattedVal = isPrivate ? '••••••' : (sign + formatMoney(absDiff));
+      const formattedPct = sign + '%' + Math.abs(pct).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-      valEl.innerText = isPrivate ? '••••••' : (sign + formatMoney(absDiff));
-      pctEl.innerText = sign + '%' + Math.abs(pct).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      valEl.innerText = formattedVal;
+      pctEl.innerText = formattedPct;
       subEl.innerText = subNote || '';
 
       if (diffTry > 0.01) {
@@ -1115,6 +1226,24 @@
       } else {
         valEl.className = 't-primary text-sm sm:text-base font-bold mt-1 whitespace-nowrap tabular-nums';
         pctEl.className = 't-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums';
+      }
+
+      // Mobil mini özet barındaki günlük değerleri de senkronize et
+      if (prefix === 'daily') {
+        const miniDiff = document.getElementById('miniDailyDiff');
+        const miniPct = document.getElementById('miniDailyPct');
+        if (miniDiff) {
+          miniDiff.innerText = formattedVal;
+          miniDiff.className = diffTry > 0.01
+            ? 'text-xs font-bold text-emerald-500 tabular-nums mt-0.5'
+            : (diffTry < -0.01 ? 'text-xs font-bold text-rose-500 tabular-nums mt-0.5' : 't-primary text-xs font-bold tabular-nums mt-0.5');
+        }
+        if (miniPct) {
+          miniPct.innerText = formattedPct;
+          miniPct.className = diffTry > 0.01
+            ? 'text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-500 tabular-nums'
+            : (diffTry < -0.01 ? 'text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 tabular-nums' : 'text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-500/15 t-muted tabular-nums');
+        }
       }
     }
 
@@ -1881,6 +2010,7 @@
               <div class="t-muted text-xs mt-0.5">
                 Miktar: ${isPrivate ? '•••' : t.qty}
                 ${t.unitPrice && t.unitPrice !== '-' ? ' • Birim: ' + (isPrivate ? '•••' : t.unitPrice) : ''}
+                ${t.totalCost && t.totalCost !== '-' ? ' • Toplam: ' + (isPrivate ? '•••' : t.totalCost) : ''}
                 ${t.notes ? ' • ' + t.notes : ''}
               </div>
             </div>
@@ -1938,13 +2068,17 @@
       document.getElementById('tk-eur-desk').innerText = eurTxt;
       document.getElementById('tk-gold-desk').innerText = goldTxt;
 
-      if (displayCurrency === 'TRY') {
-        document.getElementById('totalPrimary').innerText = formatMoney(data.totalValue, 'TRY');
-        document.getElementById('totalSecondary').innerText = formatMoney(data.totalValue, 'USD') + ' USD';
-      } else {
-        document.getElementById('totalPrimary').innerText = formatMoney(data.totalValue, 'USD');
-        document.getElementById('totalSecondary').innerText = formatMoney(data.totalValue, 'TRY') + ' TRY';
-      }
+      const primaryFormatted = displayCurrency === 'TRY'
+        ? formatMoney(data.totalValue, 'TRY')
+        : formatMoney(data.totalValue, 'USD');
+
+      document.getElementById('totalPrimary').innerText = primaryFormatted;
+      document.getElementById('totalSecondary').innerText = displayCurrency === 'TRY'
+        ? (formatMoney(data.totalValue, 'USD') + ' USD')
+        : (formatMoney(data.totalValue, 'TRY') + ' TRY');
+
+      const miniTotalEl = document.getElementById('miniTotalVal');
+      if (miniTotalEl) miniTotalEl.innerText = primaryFormatted;
 
       const curClasses = getCurrentClassTotals(data);
 
@@ -2096,6 +2230,7 @@
         </div>
       `).join('');
 
+      updateHeroVisibility();
       renderFundsTab();
       renderAssetsTab();
       renderCustodyCards();
