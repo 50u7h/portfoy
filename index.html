@@ -1758,9 +1758,7 @@
       const validPoints = cleanHistorySeries.filter(p => p.fundMap && Object.keys(p.fundMap).length > 0);
       if (validPoints.length === 0) return null;
 
-      // Hedef tarihe (<= targetDt) kadar olan en son fundMap kaydını ara.
-      // Eğer hedef tarih öncesinde henüz JSON kaydı yoksa (ör. 05.12-07.12 arası),
-      // bugünün kaydına atlamak yerine null döndür ki kümülatif (05.12'den beri) getiri gösterilsin.
+      // 1) Hedef tarihe (<= targetDt) kadar olan en son fundMap kaydını ara
       let candidate = null;
       for (let i = validPoints.length - 1; i >= 0; i--) {
         if (validPoints[i].dt <= targetDt) {
@@ -1768,7 +1766,18 @@
           break;
         }
       }
-      return candidate;
+      if (candidate) return candidate;
+
+      // 2) Günlük sekmesi için: Dün kapanışında henüz JSON kaydı yoksa, bugünün ilk JSON kaydını (08.12 08:17) baz al
+      if (periodKey === 'daily') {
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+        const todayFirst = validPoints.find(p => p.dt >= startOfToday);
+        if (todayFirst) return todayFirst;
+      }
+
+      // 3) Haftalık / Aylık için henüz geçmiş JSON yoksa null döndür (05.12'den kümülatif gösterilsin)
+      return null;
     }
 
     function renderFundsTab() {
