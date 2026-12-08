@@ -149,6 +149,14 @@
       border-radius: 12px;
       animation: pulseGlow 1.4s infinite ease-in-out;
     }
+
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastSlideIn 0.22s ease-out forwards;
+    }
   </style>
   <script>
     if (localStorage.getItem('pf_theme') === 'light') {
@@ -190,6 +198,9 @@
       </button>
     </div>
   </div>
+
+  <!-- Toast Bildirim Konteyneri -->
+  <div id="toastContainer" class="fixed bottom-20 lg:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
   <!-- Üst Sabit Header -->
   <header class="app-header sticky top-0 z-30 backdrop-blur">
@@ -279,7 +290,7 @@
       </div>
     </div>
 
-    <!-- Masaüstü Sekme Menüsü (Mobilde alttaki fixed menüye taşındı) -->
+    <!-- Masaüstü Sekme Menüsü -->
     <nav class="hidden lg:block border-t b-soft px-8 py-2.5">
       <div class="w-full max-w-[1720px] mx-auto">
         <div class="inline-flex gap-1 sub-box p-1 rounded-xl text-sm font-bold">
@@ -293,7 +304,7 @@
     </nav>
   </header>
 
-  <!-- Mobil Alt Navigasyon Barı (Seçenek C) -->
+  <!-- Mobil Alt Navigasyon Barı -->
   <nav class="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur px-1.5 pt-1.5">
     <div class="grid grid-cols-5 gap-0.5 text-[10px] font-bold">
       <button id="mnav-overview" onclick="switchTab('overview')" class="mob-nav-active flex flex-col items-center justify-center py-1 rounded-xl transition">
@@ -363,7 +374,7 @@
 
   <!-- Ana İçerik -->
   <main id="mainView" class="hidden w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-3.5 lg:pt-6 space-y-3.5 lg:space-y-6">
-    <!-- Mobil Mini Özet Şeridi (Seçenek A: Sadece mobilde ve Genel dışındaki sekmelerde görünür) -->
+    <!-- Mobil Mini Özet Şeridi -->
     <div id="mobileMiniHero" onclick="switchTab('overview')" class="hidden lg:hidden card hero-card px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition">
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
@@ -378,7 +389,7 @@
       </div>
     </div>
 
-    <!-- Üst Tam Özet Kartı (Mobilde yalnızca Genel sekmesinde görünür, Web'de her zaman görünür) -->
+    <!-- Üst Tam Özet Kartı -->
     <div id="fullHeroCard" class="card hero-card p-4 lg:p-6 space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
         <div class="lg:col-span-4 flex items-start justify-between lg:block gap-2">
@@ -467,16 +478,17 @@
           </div>
         </div>
 
-        <div class="lg:col-span-7 card p-4 lg:p-6 flex flex-col justify-between">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="lg:col-span-7 card p-4 lg:p-6 flex flex-col justify-between space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="t-primary text-base font-bold">Portföy Gelişim Eğrisi</h2>
               <p id="histChartSub" class="t-muted text-xs">Tarihçe kayıtlarına göre toplam değer değişimi</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <!-- Grafik Modu Seçici: Toplam / Yığılmış Alan / Çoklu Çizgi -->
+              <!-- Grafik Modu Seçici: Toplam / Organik Kâr (TWR) / Yığılmış / Sınıflar -->
               <div class="inline-flex sub-box p-0.5 rounded-xl text-xs font-semibold">
                 <button id="cmode-total" onclick="setChartMode('total')" class="range-active px-2.5 py-1 rounded-lg transition">Toplam</button>
+                <button id="cmode-organic" onclick="setChartMode('organic')" class="t-muted px-2.5 py-1 rounded-lg transition">Organik Kâr</button>
                 <button id="cmode-stacked" onclick="setChartMode('stacked')" class="t-muted px-2.5 py-1 rounded-lg transition">Yığılmış</button>
                 <button id="cmode-lines" onclick="setChartMode('lines')" class="t-muted px-2.5 py-1 rounded-lg transition">Sınıflar</button>
               </div>
@@ -489,8 +501,25 @@
               </div>
             </div>
           </div>
-          <div class="h-60 lg:h-72">
+
+          <div class="h-60 lg:h-64">
             <canvas id="histChart"></canvas>
+          </div>
+
+          <!-- Seçili Dönem KPI İstatistik Özeti -->
+          <div class="grid grid-cols-3 gap-2 pt-2.5 border-t b-soft text-center sm:text-left">
+            <div class="sub-box rounded-xl px-3 py-2">
+              <div class="t-muted text-[10px] font-semibold">Dönem En Düşük</div>
+              <div id="chartKpiLow" class="t-primary text-xs sm:text-sm font-bold tabular-nums mt-0.5">--</div>
+            </div>
+            <div class="sub-box rounded-xl px-3 py-2">
+              <div class="t-muted text-[10px] font-semibold">Dönem Zirve</div>
+              <div id="chartKpiHigh" class="t-primary text-xs sm:text-sm font-bold tabular-nums mt-0.5">--</div>
+            </div>
+            <div class="sub-box rounded-xl px-3 py-2">
+              <div class="t-muted text-[10px] font-semibold">Dönem Net Değişim</div>
+              <div id="chartKpiChange" class="t-primary text-xs sm:text-sm font-bold tabular-nums mt-0.5">--</div>
+            </div>
           </div>
         </div>
       </div>
@@ -508,11 +537,11 @@
           <div class="flex justify-between items-center mb-4">
             <div>
               <h3 class="t-primary text-base font-bold">Yatırım Fonları Özeti</h3>
-              <p id="overviewFundsSub" class="t-muted text-xs mt-0.5">6 aktif fon • İş Bankası</p>
+              <p id="overviewFundsSub" class="t-muted text-xs mt-0.5">Aktif fonlar</p>
             </div>
             <button onclick="switchTab('funds')" class="text-xs text-blue-500 hover:underline font-semibold">Detaylı Kartlar →</button>
           </div>
-          <div id="overviewFundsPreview" class="flex-1 grid grid-cols-2 xl:grid-cols-3 grid-rows-2 gap-3.5"></div>
+          <div id="overviewFundsPreview" class="flex-1 grid grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
         </div>
       </div>
     </section>
@@ -547,7 +576,7 @@
           <div class="flex justify-between items-start gap-2 mb-3">
             <div>
               <h2 class="t-primary text-base font-bold">Altın & Kıymetli Madenler</h2>
-              <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">05.12.2026 bazlı değişim</p>
+              <p id="goldPeriodSub" class="t-muted text-xs mt-0.5">Bazlı değişim</p>
             </div>
             <span id="goldTotalBadge" class="text-xs sm:text-sm font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg tabular-nums shrink-0">₺0,00</span>
           </div>
@@ -653,7 +682,7 @@
   </div>
 
   <!-- Yeni İşlem Modalı -->
-  <div id="txModal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start lg:items-center justify-center p-3 pt-8 lg:pt-3">
+  <div id="txModal" onclick="if(event.target===this) closeModal()" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start lg:items-center justify-center p-3 pt-8 lg:pt-3">
     <div class="card w-full max-w-md lg:max-w-lg p-5 space-y-3.5 max-h-[88vh] overflow-y-auto">
       <div class="flex justify-between items-center">
         <h3 class="t-primary font-bold text-base">Yeni İşlem / Bakiye Kaydı</h3>
@@ -684,17 +713,23 @@
 
         <div>
           <label class="t-muted text-xs">Kod</label>
-          <input id="f-code" oninput="autoSelectCustodyByCode()" placeholder="PPK" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5 uppercase" />
+          <input id="f-code" oninput="onTxCodeInput()" placeholder="PPK" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5 uppercase" />
         </div>
         <div>
           <label class="t-muted text-xs">İşlem Türü</label>
-          <select id="f-type" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5">
+          <select id="f-type" onchange="updateTxModalPreview()" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5">
             <option>Alış</option>
             <option>Satış</option>
             <option>Mevcut Varlık</option>
             <option>Nakit Girişi</option>
             <option>Nakit Çıkışı</option>
           </select>
+        </div>
+
+        <!-- Mevcut Varlık Bakiye / Maliyet Bilgi Bandı -->
+        <div id="txHoldingHint" class="hidden col-span-2 sub-box rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2">
+          <span id="txHoldingText" class="t-secondary font-medium">--</span>
+          <span id="txHoldingAvg" class="t-muted tabular-nums">--</span>
         </div>
 
         <div class="col-span-2">
@@ -704,11 +739,22 @@
 
         <div>
           <label class="t-muted text-xs">Miktar / Lot</label>
-          <input id="f-qty" type="number" step="any" placeholder="0" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
+          <input id="f-qty" type="number" step="any" oninput="updateTxModalPreview()" placeholder="0" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
         </div>
         <div>
           <label class="t-muted text-xs">Birim Maliyet (TL)</label>
-          <input id="f-price" type="number" step="any" placeholder="Opsiyonel" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
+          <input id="f-price" type="number" step="any" oninput="updateTxModalPreview()" placeholder="Opsiyonel" class="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5" />
+        </div>
+
+        <!-- Canlı Toplam İşlem Tutarı Önizleme & Uyarı Kutusu -->
+        <div id="txPreviewBox" class="hidden col-span-2 sub-box rounded-xl px-3 py-2.5 space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="t-muted font-medium">Toplam İşlem Tutarı:</span>
+            <span id="txPreviewTotal" class="t-primary font-extrabold text-sm tabular-nums">₺0,00</span>
+          </div>
+          <p id="txOversellWarn" class="hidden text-[11px] font-semibold text-rose-400">
+            Uyarı: Girilen satış miktarı mevcut bakiyenizden fazla!
+          </p>
         </div>
 
         <div>
@@ -737,29 +783,56 @@
   </div>
 
   <script>
-    // Tarihçedeki ilk güncel kaydı otomatik baz alır; kayıt yoksa bugünü baz alır
-    let dynamicBaseDate = new Date();
-    let dynamicBaseLabel = 'Güncel';
-    const FUNDS_BUY_DATE = new Date(2026, 11, 3, 12, 0, 0);
-    const ALLOC_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899'];
+    // Merkezi State & Kalıcı Kullanıcı Tercihleri
+    const PREFS_KEY = 'pf_ui_prefs_v5';
     const CACHE_KEY = 'pf_cached_data_v1';
     const CACHE_TS_KEY = 'pf_cached_ts_v1';
     const AUTO_REFRESH_MS = 5 * 60 * 1000;
+    const ALLOC_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899'];
 
-    let scriptUrl = localStorage.getItem('pf_script_url') || '';
-    let apiToken = localStorage.getItem('pf_api_token') || '';
-    let appData = null;
-    let activeTab = 'overview';
-    let displayCurrency = localStorage.getItem('pf_currency') || 'TRY';
-    let isPrivate = localStorage.getItem('pf_privacy') === 'true';
-    let showZeroCustody = false;
-    let txClassFilter = 'ALL';
-    let currentRange = '1W';
-    let chartMode = 'total'; // 'total' | 'stacked' | 'lines'
-    let fundSortBy = 'value'; // 'value' | 'pnlPct' | 'pnl'
-    let assetSortBy = 'value'; // 'value' | 'pnlPct' | 'pnl'
-    let selectedAttrPeriod = 'daily';
-    let selectedFundPeriod = 'total';
+    function loadUiPrefs() {
+      try {
+        return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    const savedPrefs = loadUiPrefs();
+
+    const state = {
+      scriptUrl: localStorage.getItem('pf_script_url') || '',
+      apiToken: localStorage.getItem('pf_api_token') || '',
+      appData: null,
+      activeTab: 'overview',
+      displayCurrency: localStorage.getItem('pf_currency') || 'TRY',
+      isPrivate: localStorage.getItem('pf_privacy') === 'true',
+      showZeroCustody: false,
+      txClassFilter: 'ALL',
+      currentRange: savedPrefs.currentRange || '1W',
+      chartMode: savedPrefs.chartMode || 'total', // 'total' | 'organic' | 'stacked' | 'lines'
+      fundSortBy: savedPrefs.fundSortBy || 'value', // 'value' | 'pnlPct' | 'pnl'
+      assetSortBy: savedPrefs.assetSortBy || 'value', // 'value' | 'pnlPct' | 'pnl'
+      selectedAttrPeriod: 'daily',
+      selectedFundPeriod: savedPrefs.selectedFundPeriod || 'total',
+      pendingDeleteRow: null,
+      pendingDeleteTimer: null
+    };
+
+    function saveUiPrefs() {
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify({
+          currentRange: state.currentRange,
+          chartMode: state.chartMode,
+          fundSortBy: state.fundSortBy,
+          assetSortBy: state.assetSortBy,
+          selectedFundPeriod: state.selectedFundPeriod
+        }));
+      } catch (e) {}
+    }
+
+    let dynamicBaseDate = new Date();
+    let dynamicBaseLabel = 'Güncel';
     let allocChartObj = null;
     let histChartObj = null;
     let cleanHistorySeries = [];
@@ -767,6 +840,36 @@
     let lastSyncTimestamp = Number(localStorage.getItem(CACHE_TS_KEY) || 0);
     let autoRefreshTimer = null;
     let freshnessTimer = null;
+
+    // Toast Bildirimi
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      const palette = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-blue-500/40 text-slate-100'
+      };
+      el.className = `toast-enter pointer-events-auto border rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-xl backdrop-blur ${palette[type] || palette.info}`;
+      el.innerText = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    // ESC Tuşu ile Modal Kapatma
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        const cm = document.getElementById('custodyModal');
+        const tm = document.getElementById('txModal');
+        if (cm && !cm.classList.contains('hidden')) closeCustodyModal();
+        if (tm && !tm.classList.contains('hidden')) closeModal();
+      }
+    });
 
     function getCssVar(name) {
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -782,13 +885,13 @@
       const isLight = document.documentElement.classList.toggle('light');
       localStorage.setItem('pf_theme', isLight ? 'light' : 'dark');
       updateThemeIcons();
-      if (appData) render(appData);
+      if (state.appData) render(state.appData);
     }
 
     function toggleZeroCustody() {
-      showZeroCustody = !showZeroCustody;
-      document.getElementById('toggleZeroCustodyBtn').innerText = showZeroCustody ? '0 Bakiyeleri Gizle' : '0 Bakiyeleri Göster';
-      if (appData) renderCustodyCards();
+      state.showZeroCustody = !state.showZeroCustody;
+      document.getElementById('toggleZeroCustodyBtn').innerText = state.showZeroCustody ? '0 Bakiyeleri Gizle' : '0 Bakiyeleri Göster';
+      if (state.appData) renderCustodyCards();
     }
 
     function updateFreshnessLabel() {
@@ -816,7 +919,7 @@
 
       freshnessTimer = setInterval(updateFreshnessLabel, 15000);
       autoRefreshTimer = setInterval(() => {
-        if (!document.hidden && scriptUrl && apiToken) {
+        if (!document.hidden && state.scriptUrl && state.apiToken) {
           refreshData(true);
         }
       }, AUTO_REFRESH_MS);
@@ -840,22 +943,20 @@
       }
     }
 
-    function computeExactCustody(data) {
-      const map = {
-        'İş Bankası': 0,
-        'Fiziki/Diğer': 0
-      };
-
+    // Backend'den gelen kurum verisini koruyarak saklama dağılımını hesaplar (ezme bug'ı giderildi)
+    function computeCustodyFromAssets(data) {
+      const map = {};
       const add = (inst, val) => {
         const key = (inst && String(inst).trim()) ? String(inst).trim() : 'Fiziki/Diğer';
         map[key] = (map[key] || 0) + (Number(val) || 0);
       };
 
-      (data.funds || []).forEach(f => add('İş Bankası', f.marketValue));
-      (data.gold || []).forEach(g => add('Fiziki/Diğer', g.value));
+      (data.funds || []).forEach(f => add(f.institution || 'İş Bankası', f.marketValue));
+      (data.gold || []).forEach(g => add(g.institution || 'Fiziki/Diğer', g.value));
       (data.fx || []).forEach(x => {
         const code = String(x.code || '').trim().toUpperCase();
-        add((code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer', x.value);
+        const fallbackInst = (code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer';
+        add(x.institution || fallbackInst, x.value);
       });
       (data.cash || []).forEach(c => add(c.institution, c.amount));
 
@@ -876,9 +977,9 @@
     }
 
     function openCustodyDetail(instName) {
-      if (!appData) return;
+      if (!state.appData) return;
       const target = String(instName || '').trim();
-      const custodyItem = (appData.custody || []).find(c => c.institution === target);
+      const custodyItem = (state.appData.custody || []).find(c => c.institution === target);
       const totalVal = custodyItem ? custodyItem.value : 0;
       const sharePct = custodyItem ? (custodyItem.share * 100).toFixed(1) : '0.0';
 
@@ -889,50 +990,70 @@
 
       const groups = [];
 
-      if (target === 'İş Bankası' && (appData.funds || []).length > 0) {
-        const items = appData.funds.map(f => ({
-          title: f.code,
-          subtitle: f.name,
-          meta: `${formatQty(f.lots, 0)} lot`,
-          value: f.marketValue
-        }));
-        groups.push({ label: 'Yatırım Fonları', color: 'text-blue-500', items });
+      const matchingFunds = (state.appData.funds || []).filter(f =>
+        String(f.institution || 'İş Bankası').trim() === target
+      );
+      if (matchingFunds.length > 0) {
+        groups.push({
+          label: 'Yatırım Fonları',
+          color: 'text-blue-500',
+          items: matchingFunds.map(f => ({
+            title: f.code,
+            subtitle: f.name,
+            meta: `${formatQty(f.lots, 0)} lot`,
+            value: f.marketValue
+          }))
+        });
       }
 
-      const matchingFx = (appData.fx || []).filter(x => {
+      const matchingFx = (state.appData.fx || []).filter(x => {
         const code = String(x.code || '').trim().toUpperCase();
-        const owner = (code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer';
+        const owner = String(x.institution || ((code === 'USD' || code === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer')).trim();
         return owner === target;
       });
       if (matchingFx.length > 0) {
-        const items = matchingFx.map(x => ({
-          title: x.code,
-          subtitle: x.name,
-          meta: `${formatQty(x.amount, 2)} adet • ₺${Number(x.rate).toFixed(4)}`,
-          value: x.value
-        }));
-        groups.push({ label: 'Döviz Varlıkları', color: 'text-emerald-500', items });
+        groups.push({
+          label: 'Döviz Varlıkları',
+          color: 'text-emerald-500',
+          items: matchingFx.map(x => ({
+            title: x.code,
+            subtitle: x.name,
+            meta: `${formatQty(x.amount, 2)} adet • ₺${Number(x.rate).toFixed(4)}`,
+            value: x.value
+          }))
+        });
       }
 
-      if (target === 'Fiziki/Diğer' && (appData.gold || []).length > 0) {
-        const items = appData.gold.map(g => ({
-          title: g.code,
-          subtitle: g.name,
-          meta: `${formatQty(g.amount, 2)} birim`,
-          value: g.value
-        }));
-        groups.push({ label: 'Altın & Kıymetli Madenler', color: 'text-amber-500', items });
+      const matchingGold = (state.appData.gold || []).filter(g =>
+        String(g.institution || 'Fiziki/Diğer').trim() === target
+      );
+      if (matchingGold.length > 0) {
+        groups.push({
+          label: 'Altın & Kıymetli Madenler',
+          color: 'text-amber-500',
+          items: matchingGold.map(g => ({
+            title: g.code,
+            subtitle: g.name,
+            meta: `${formatQty(g.amount, 2)} birim`,
+            value: g.value
+          }))
+        });
       }
 
-      const matchingCash = (appData.cash || []).filter(c => String(c.institution || '').trim() === target && Number(c.amount) > 0);
+      const matchingCash = (state.appData.cash || []).filter(c =>
+        String(c.institution || '').trim() === target && Number(c.amount) > 0
+      );
       if (matchingCash.length > 0) {
-        const items = matchingCash.map(c => ({
-          title: 'TRY',
-          subtitle: 'Nakit Türk Lirası',
-          meta: 'Vadesiz / Nakit Bakiye',
-          value: c.amount
-        }));
-        groups.push({ label: 'Nakit TL', color: 'text-purple-500', items });
+        groups.push({
+          label: 'Nakit TL',
+          color: 'text-purple-500',
+          items: matchingCash.map(c => ({
+            title: 'TRY',
+            subtitle: 'Nakit Türk Lirası',
+            meta: 'Vadesiz / Nakit Bakiye',
+            value: c.amount
+          }))
+        });
       }
 
       const bodyEl = document.getElementById('cm-body');
@@ -970,15 +1091,30 @@
       document.getElementById('custodyModal').classList.add('hidden');
     }
 
-    async function callApi(paramsObj) {
-      const url = new URL(scriptUrl);
-      url.searchParams.set('token', apiToken);
-      Object.keys(paramsObj || {}).forEach(k => url.searchParams.set(k, paramsObj[k]));
-      const resp = await fetch(url.toString(), { redirect: 'follow' });
+    // Okuma (get) için GET, Yazma (add/delete) için POST (text/plain JSON gövdesi - CORS preflight yok, token URL'ye düşmez)
+    async function callApi(paramsObj, usePost = false) {
+      let resp;
+      if (usePost) {
+        resp = await fetch(state.scriptUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            token: state.apiToken,
+            ...(paramsObj || {})
+          })
+        });
+      } else {
+        const url = new URL(state.scriptUrl);
+        url.searchParams.set('token', state.apiToken);
+        Object.keys(paramsObj || {}).forEach(k => url.searchParams.set(k, paramsObj[k]));
+        resp = await fetch(url.toString(), { redirect: 'follow' });
+      }
+
       const data = await resp.json();
       if (data && data.error === 'UNAUTHORIZED') {
         localStorage.removeItem('pf_api_token');
-        apiToken = '';
+        state.apiToken = '';
         showLogin(true);
         throw new Error('Unauthorized');
       }
@@ -986,7 +1122,7 @@
     }
 
     function showLogin(hasError) {
-      document.getElementById('urlInput').value = scriptUrl;
+      document.getElementById('urlInput').value = state.scriptUrl;
       document.getElementById('loginError').classList.toggle('hidden', !hasError);
       document.getElementById('loginView').classList.remove('hidden');
     }
@@ -995,8 +1131,8 @@
       const u = document.getElementById('urlInput').value.trim();
       const t = document.getElementById('pinInput').value.trim();
       if (!u || !t) return;
-      scriptUrl = u;
-      apiToken = t;
+      state.scriptUrl = u;
+      state.apiToken = t;
       localStorage.setItem('pf_script_url', u);
       localStorage.setItem('pf_api_token', t);
       document.getElementById('loginError').classList.add('hidden');
@@ -1004,9 +1140,25 @@
       loadInitial();
     }
 
+    function syncSavedControlButtons() {
+      ['total', 'organic', 'stacked', 'lines'].forEach(m => {
+        const btn = document.getElementById('cmode-' + m);
+        if (btn) btn.className = m === state.chartMode ? 'range-active px-2.5 py-1 rounded-lg transition' : 't-muted px-2.5 py-1 rounded-lg transition';
+      });
+      ['1W', '1M', '1Y', 'ALL'].forEach(r => {
+        const btn = document.getElementById('rng-' + r);
+        if (btn) btn.className = r === state.currentRange ? 'range-active px-2.5 py-1 rounded-lg transition' : 't-muted px-2.5 py-1 rounded-lg transition';
+      });
+      ['value', 'pnlPct', 'pnl'].forEach(k => {
+        const btn = document.getElementById('asort-' + k);
+        if (btn) btn.className = k === state.assetSortBy ? 'range-active px-3 py-1.5 rounded-lg transition' : 't-muted px-3 py-1.5 rounded-lg transition';
+      });
+    }
+
     async function loadInitial() {
       updateThemeIcons();
-      if (!scriptUrl || !apiToken) {
+      syncSavedControlButtons();
+      if (!state.scriptUrl || !state.apiToken) {
         showLogin(false);
         return;
       }
@@ -1022,7 +1174,7 @@
       const icon = document.getElementById('refreshIcon');
       if (icon) icon.classList.add('animate-spin');
       try {
-        const res = await callApi({ action: 'get' });
+        const res = await callApi({ action: 'get' }, false);
         persistCache(res);
         render(res);
       } catch (e) {
@@ -1033,9 +1185,9 @@
     }
 
     function formatMoney(tryAmount, forceCurrency) {
-      if (isPrivate) return '••••••';
-      const cur = forceCurrency || displayCurrency;
-      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 51.01;
+      if (state.isPrivate) return '••••••';
+      const cur = forceCurrency || state.displayCurrency;
+      const usdRate = (state.appData && state.appData.ticker && state.appData.ticker.usd) ? state.appData.ticker.usd : 51.01;
       if (cur === 'USD') {
         const usdVal = Number(tryAmount || 0) / usdRate;
         return '$' + usdVal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1044,7 +1196,7 @@
     }
 
     function formatSignedMoney(diffTry) {
-      if (isPrivate) return '••••••';
+      if (state.isPrivate) return '••••••';
       const sign = diffTry > 0.01 ? '+' : (diffTry < -0.01 ? '-' : '');
       return sign + formatMoney(Math.abs(diffTry));
     }
@@ -1056,32 +1208,34 @@
     }
 
     function formatQty(val, decimals = 2) {
-      if (isPrivate) return '•••';
+      if (state.isPrivate) return '•••';
       return Number(val || 0).toLocaleString('tr-TR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
 
     function toggleCurrency() {
-      displayCurrency = displayCurrency === 'TRY' ? 'USD' : 'TRY';
-      localStorage.setItem('pf_currency', displayCurrency);
-      if (appData) render(appData);
+      state.displayCurrency = state.displayCurrency === 'TRY' ? 'USD' : 'TRY';
+      localStorage.setItem('pf_currency', state.displayCurrency);
+      if (state.appData) render(state.appData);
     }
 
     function togglePrivacy() {
-      isPrivate = !isPrivate;
-      localStorage.setItem('pf_privacy', String(isPrivate));
-      document.getElementById('eyeOpenIcon').classList.toggle('hidden', isPrivate);
-      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !isPrivate);
-      if (appData) render(appData);
+      state.isPrivate = !state.isPrivate;
+      localStorage.setItem('pf_privacy', String(state.isPrivate));
+      document.getElementById('eyeOpenIcon').classList.toggle('hidden', state.isPrivate);
+      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !state.isPrivate);
+      if (state.appData) render(state.appData);
     }
 
     async function refreshData(silent = false) {
       const icon = document.getElementById('refreshIcon');
       if (!silent && icon) icon.classList.add('animate-spin');
       try {
-        const res = await callApi({ action: 'get' });
+        const res = await callApi({ action: 'get' }, false);
         persistCache(res);
         render(res);
+        if (!silent) showToast('Portföy verileri güncellendi', 'info');
       } catch (e) {
+        if (!silent) showToast('Veriler yenilenemedi', 'error');
       } finally {
         if (!silent && icon) icon.classList.remove('animate-spin');
       }
@@ -1092,19 +1246,17 @@
       const miniHero = document.getElementById('mobileMiniHero');
       if (!fullHero || !miniHero) return;
 
-      if (activeTab === 'overview') {
+      if (state.activeTab === 'overview') {
         fullHero.classList.remove('hidden');
         miniHero.classList.add('hidden');
       } else {
-        // Mobilde büyük kartı gizle, masaüstünde (lg:block) açık tut
         fullHero.className = 'hidden lg:block card hero-card p-4 lg:p-6 space-y-4';
-        // Mobilde tek satırlık mini özeti göster, masaüstünde (lg:hidden) gizle
         miniHero.className = 'lg:hidden card hero-card px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition';
       }
     }
 
     function switchTab(t) {
-      activeTab = t;
+      state.activeTab = t;
       ['overview', 'funds', 'assets', 'custody', 'history'].forEach(k => {
         document.getElementById('tab-' + k).classList.toggle('hidden', k !== t);
 
@@ -1129,7 +1281,13 @@
 
     function openModal() {
       document.getElementById('f-date').valueAsDate = new Date();
+      document.getElementById('f-qty').value = '';
+      document.getElementById('f-price').value = '';
+      document.getElementById('f-code').value = '';
+      document.getElementById('f-name').value = '';
+      document.getElementById('f-notes').value = '';
       onAssetClassChange();
+      updateTxModalPreview();
       document.getElementById('txModal').classList.remove('hidden');
     }
 
@@ -1144,6 +1302,12 @@
       else if (cls === 'Altın') instEl.value = 'Fiziki/Diğer';
       else if (cls === 'Döviz') autoSelectCustodyByCode();
       populatePresetSelect();
+      updateTxModalPreview();
+    }
+
+    function onTxCodeInput() {
+      autoSelectCustodyByCode();
+      updateTxModalPreview();
     }
 
     function autoSelectCustodyByCode() {
@@ -1158,21 +1322,21 @@
       const sel = document.getElementById('f-preset');
       let opts = '<option value="">-- Mevcut varlıktan hızlı seç --</option>';
 
-      if (appData) {
+      if (state.appData) {
         if (cls === 'Fon') {
-          appData.funds.forEach(f => {
+          (state.appData.funds || []).forEach(f => {
             opts += `<option value="${f.code}|${f.name}|${f.price}">${f.code} — ${f.name}</option>`;
           });
         } else if (cls === 'Altın') {
-          appData.gold.forEach(g => {
-            opts += `<option value="${g.code}|${g.name}|">${g.code} — ${g.name}</option>`;
+          (state.appData.gold || []).forEach(g => {
+            opts += `<option value="${g.code}|${g.name}|${g.price || ''}">${g.code} — ${g.name}</option>`;
           });
         } else if (cls === 'Döviz') {
-          appData.fx.forEach(x => {
-            opts += `<option value="${x.code}|${x.name}|">${x.code} — ${x.name}</option>`;
+          (state.appData.fx || []).forEach(x => {
+            opts += `<option value="${x.code}|${x.name}|${x.rate || ''}">${x.code} — ${x.name}</option>`;
           });
         } else if (cls === 'Nakit TL') {
-          opts += `<option value="TL|Nakit Türk Lirası|">TL — Nakit Türk Lirası</option>`;
+          opts += `<option value="TL|Nakit Türk Lirası|1">TL — Nakit Türk Lirası</option>`;
         }
       }
       sel.innerHTML = opts;
@@ -1187,13 +1351,65 @@
       document.getElementById('f-price').value = price || '';
       document.getElementById('f-type').value = document.getElementById('f-class').value === 'Fon' ? 'Alış' : 'Mevcut Varlık';
       autoSelectCustodyByCode();
+      updateTxModalPreview();
+    }
+
+    // İşlem Modalında Mevcut Bakiye Bilgisi, Canlı Tutar Önizlemesi ve Fazla Satış Uyarısı
+    function findExistingHolding(cls, codeUpper) {
+      if (!state.appData || !codeUpper) return null;
+      if (cls === 'Fon') {
+        const f = (state.appData.funds || []).find(item => String(item.code).toUpperCase() === codeUpper);
+        return f ? { qty: Number(f.lots) || 0, avgCost: Number(f.avgCost) || 0, unit: 'lot' } : null;
+      }
+      if (cls === 'Altın') {
+        const g = (state.appData.gold || []).find(item => String(item.code).toUpperCase() === codeUpper);
+        return g ? { qty: Number(g.amount) || 0, avgCost: Number(g.avgCost) || 0, unit: 'birim' } : null;
+      }
+      if (cls === 'Döviz') {
+        const x = (state.appData.fx || []).find(item => String(item.code).toUpperCase() === codeUpper);
+        return x ? { qty: Number(x.amount) || 0, avgCost: Number(x.avgCost) || 0, unit: 'adet' } : null;
+      }
+      return null;
+    }
+
+    function updateTxModalPreview() {
+      const cls = document.getElementById('f-class').value;
+      const code = document.getElementById('f-code').value.trim().toUpperCase();
+      const txType = document.getElementById('f-type').value;
+      const qty = Number(document.getElementById('f-qty').value) || 0;
+      const price = Number(document.getElementById('f-price').value) || 0;
+
+      const holding = findExistingHolding(cls, code);
+      const hintBox = document.getElementById('txHoldingHint');
+      if (holding && holding.qty > 0) {
+        hintBox.classList.remove('hidden');
+        document.getElementById('txHoldingText').innerText = `Mevcut Bakiye: ${formatQty(holding.qty, cls === 'Fon' ? 0 : 2)} ${holding.unit}`;
+        document.getElementById('txHoldingAvg').innerText = holding.avgCost > 0
+          ? `Ort. Maliyet: ₺${holding.avgCost.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`
+          : '';
+      } else {
+        hintBox.classList.add('hidden');
+      }
+
+      const previewBox = document.getElementById('txPreviewBox');
+      const oversellWarn = document.getElementById('txOversellWarn');
+      const totalTry = qty > 0 && price > 0 ? (qty * price) : 0;
+      const isOversell = (txType === 'Satış' && holding && qty > holding.qty + 0.0001);
+
+      if (totalTry > 0 || isOversell) {
+        previewBox.classList.remove('hidden');
+        document.getElementById('txPreviewTotal').innerText = totalTry > 0 ? formatMoney(totalTry, 'TRY') : '₺0,00';
+        oversellWarn.classList.toggle('hidden', !isOversell);
+      } else {
+        previewBox.classList.add('hidden');
+      }
     }
 
     function parseHistDate(str) {
       const m = String(str || '').match(/(\d{2})\.(\d{2})(?:\.(\d{4}))?(?:\s+(\d{2}):(\d{2}))?/);
       if (!m) return null;
       return new Date(
-        m[3] ? parseInt(m[3], 10) : 2026,
+        m[3] ? parseInt(m[3], 10) : new Date().getFullYear(),
         parseInt(m[2], 10) - 1,
         parseInt(m[1], 10),
         m[4] ? parseInt(m[4], 10) : 12,
@@ -1213,7 +1429,7 @@
       const pct = baseTry > 0 ? (diffTry / baseTry) * 100 : 0;
       const sign = diffTry > 0.01 ? '+' : (diffTry < -0.01 ? '-' : '');
       const absDiff = Math.abs(diffTry);
-      const formattedVal = isPrivate ? '••••••' : (sign + formatMoney(absDiff));
+      const formattedVal = state.isPrivate ? '••••••' : (sign + formatMoney(absDiff));
       const formattedPct = sign + '%' + Math.abs(pct).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
       valEl.innerText = formattedVal;
@@ -1231,7 +1447,6 @@
         pctEl.className = 't-muted text-xs font-semibold mt-0.5 whitespace-nowrap tabular-nums';
       }
 
-      // Mobil mini özet barındaki günlük değerleri de senkronize et
       if (prefix === 'daily') {
         const miniDiff = document.getElementById('miniDailyDiff');
         const miniPct = document.getElementById('miniDailyPct');
@@ -1262,6 +1477,14 @@
       return res;
     }
 
+    // Seçilen başlangıç noktasından sonraki net nakit giriş/çıkışını hesaplar (TWR arındırma)
+    function computePeriodNetCashFlow(series, baseDt) {
+      if (!series || series.length === 0 || !baseDt) return 0;
+      return series
+        .filter(p => p.dt > baseDt)
+        .reduce((sum, p) => sum + (Number(p.netCashFlow) || 0), 0);
+    }
+
     function computePeriodChanges(data, series) {
       const currentTotal = data.totalValue;
       const curClasses = getCurrentClassTotals(data);
@@ -1277,6 +1500,8 @@
         funds: curClasses.funds,
         fx: curClasses.fx,
         cash: curClasses.cash,
+        netCashFlow: 0,
+        organicReturn: 0,
         fundMap: null
       };
 
@@ -1293,7 +1518,6 @@
 
       const spanDays = (now.getTime() - firstBasePoint.dt.getTime()) / 86400000;
 
-      // İş günü bazlı günlük baz noktası: Hafta sonu kur dalgalanmalarını atlayıp son iş günü kapanışını alır
       const beforeTodayPoints = series.filter(p => p.dt < startOfToday);
       const prevBusinessDayPoints = beforeTodayPoints.filter(p => isWeekday(p.dt));
       const todayPoints = series.filter(p => p.dt >= startOfToday);
@@ -1318,11 +1542,27 @@
       const monthlyCandidates = series.filter(p => p.dt >= monthAgo);
       const monthlyBasePt = monthlyCandidates.length > 0 ? monthlyCandidates[0] : firstBasePoint;
 
+      // Dış nakit giriş/çıkışlarını (netCashFlow) dönem kârından arındır
+      const dailyFlow = computePeriodNetCashFlow(series, dailyBasePt.dt);
+      const weeklyFlow = computePeriodNetCashFlow(series, weeklyBasePt.dt);
+      const monthlyFlow = computePeriodNetCashFlow(series, monthlyBasePt.dt);
+
+      const dailyOrganicDiff = (currentTotal - dailyBasePt.total) - dailyFlow;
+      const weeklyOrganicDiff = (currentTotal - weeklyBasePt.total) - weeklyFlow;
+      const monthlyOrganicDiff = (currentTotal - monthlyBasePt.total) - monthlyFlow;
+
+      const weeklySubBase = spanDays < 7 ? `${baseShortStr}'den beri` : 'Son 7 gün';
+      const monthlySubBase = spanDays < 30 ? `${baseShortStr}'den beri` : 'Son 30 gün';
+
+      const dailyFinalSub = Math.abs(dailyFlow) > 1 ? `${dailySub} • Nakit hariç` : dailySub;
+      const weeklyFinalSub = Math.abs(weeklyFlow) > 1 ? `${weeklySubBase} • Nakit hariç` : weeklySubBase;
+      const monthlyFinalSub = Math.abs(monthlyFlow) > 1 ? `${monthlySubBase} • Nakit hariç` : monthlySubBase;
+
       periodBaselines = {
-        daily: { label: 'Günlük', sub: dailySub, pt: dailyBasePt },
-        weekly: { label: 'Haftalık', sub: spanDays < 7 ? `${baseShortStr}'den beri` : 'Son 7 gün', pt: weeklyBasePt },
-        monthly: { label: 'Aylık', sub: spanDays < 30 ? `${baseShortStr}'den beri` : 'Son 30 gün', pt: monthlyBasePt },
-        total: { label: 'Toplam (Maliyet & Baz)', sub: `Maliyet / ${baseFullStr} bazlı`, pt: firstBasePoint }
+        daily: { label: 'Günlük', sub: dailyFinalSub, pt: dailyBasePt, netFlow: dailyFlow },
+        weekly: { label: 'Haftalık', sub: weeklyFinalSub, pt: weeklyBasePt, netFlow: weeklyFlow },
+        monthly: { label: 'Aylık', sub: monthlyFinalSub, pt: monthlyBasePt, netFlow: monthlyFlow },
+        total: { label: 'Toplam (Maliyet & Baz)', sub: `Maliyet / ${baseFullStr} bazlı`, pt: firstBasePoint, netFlow: 0 }
       };
 
       const fundsTotalCost = (data.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
@@ -1331,20 +1571,20 @@
       const fxTrackedCost = (data.fx || []).reduce((s, x) => s + (x.totalCost ? Number(x.totalCost) : 0), 0);
       const fxTrackedPnl = (data.fx || []).reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
 
-      const goldBase0512 = firstBasePoint.gold || curClasses.gold;
-      const goldDiff0512 = curClasses.gold - goldBase0512;
+      const goldBase = firstBasePoint.gold || curClasses.gold;
+      const goldDiff = curClasses.gold - goldBase;
 
-      const trueTotalDiff = fundsTotalPnl + fxTrackedPnl + goldDiff0512;
-      const trueTotalBase = fundsTotalCost + fxTrackedCost + goldBase0512 + curClasses.cash;
+      const trueTotalDiff = fundsTotalPnl + fxTrackedPnl + goldDiff;
+      const trueTotalBase = fundsTotalCost + fxTrackedCost + goldBase + curClasses.cash;
 
-      updateChangeBox('daily', currentTotal - dailyBasePt.total, dailyBasePt.total, periodBaselines.daily.sub);
-      updateChangeBox('weekly', currentTotal - weeklyBasePt.total, weeklyBasePt.total, periodBaselines.weekly.sub);
-      updateChangeBox('monthly', currentTotal - monthlyBasePt.total, monthlyBasePt.total, periodBaselines.monthly.sub);
+      updateChangeBox('daily', dailyOrganicDiff, dailyBasePt.total + Math.max(0, dailyFlow), dailyFinalSub);
+      updateChangeBox('weekly', weeklyOrganicDiff, weeklyBasePt.total + Math.max(0, weeklyFlow), weeklyFinalSub);
+      updateChangeBox('monthly', monthlyOrganicDiff, monthlyBasePt.total + Math.max(0, monthlyFlow), monthlyFinalSub);
       updateChangeBox('total', trueTotalDiff, trueTotalBase, periodBaselines.total.sub);
     }
 
     function selectAttributionPeriod(periodKey) {
-      selectedAttrPeriod = periodKey;
+      state.selectedAttrPeriod = periodKey;
       ['daily', 'weekly', 'monthly', 'total'].forEach(k => {
         const box = document.getElementById('box-' + k);
         if (box) {
@@ -1355,23 +1595,23 @@
     }
 
     function renderAttributionStrip() {
-      if (!appData || !periodBaselines[selectedAttrPeriod]) return;
-      const info = periodBaselines[selectedAttrPeriod];
+      if (!state.appData || !periodBaselines[state.selectedAttrPeriod]) return;
+      const info = periodBaselines[state.selectedAttrPeriod];
       const basePt = info.pt;
-      const cur = getCurrentClassTotals(appData);
+      const cur = getCurrentClassTotals(state.appData);
 
       document.getElementById('attrTitle').innerText = `${info.label} Değişim Katkı Analizi`;
 
       let items = [];
 
-      if (selectedAttrPeriod === 'total') {
+      if (state.selectedAttrPeriod === 'total') {
         document.getElementById('attrSubtitle').innerText = `Fon & Döviz alış maliyeti, Altın ${dynamicBaseLabel} bazlı net kâr/zarar`;
 
-        const fundsCost = (appData.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
-        const fundsPnl = (appData.funds || []).reduce((s, f) => s + (Number(f.pnl) || 0), 0);
+        const fundsCost = (state.appData.funds || []).reduce((s, f) => s + (Number(f.totalCost) || 0), 0);
+        const fundsPnl = (state.appData.funds || []).reduce((s, f) => s + (Number(f.pnl) || 0), 0);
 
-        const fxCost = (appData.fx || []).reduce((s, x) => s + (x.totalCost ? Number(x.totalCost) : 0), 0);
-        const fxPnl = (appData.fx || []).reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
+        const fxCost = (state.appData.fx || []).reduce((s, x) => s + (x.totalCost ? Number(x.totalCost) : 0), 0);
+        const fxPnl = (state.appData.fx || []).reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
 
         const goldBase = basePt.gold || cur.gold;
         const goldDiff = cur.gold - goldBase;
@@ -1408,6 +1648,8 @@
         ];
       } else {
         document.getElementById('attrSubtitle').innerText = `${info.sub} varlık sınıfı bazında etki`;
+        const cashDiffRaw = cur.cash - (basePt.cash || cur.cash);
+        const cashOrganicDiff = cashDiffRaw - (info.netFlow || 0);
         items = [
           {
             name: 'Yatırım Fonları',
@@ -1432,9 +1674,9 @@
           },
           {
             name: 'Nakit TL',
-            subTag: '',
+            subTag: Math.abs(info.netFlow || 0) > 1 ? 'Nakit akışı hariç' : '',
             color: '#8b5cf6',
-            diff: 0,
+            diff: Math.abs(cashOrganicDiff) > 0.5 ? cashOrganicDiff : 0,
             pct: 0
           }
         ];
@@ -1460,18 +1702,42 @@
       }).join('');
     }
 
+    // Ortak Maliyet / Kâr İlerleme Çubuğu Bileşeni (DRY)
+    function renderCostProgressBar(costVal, currentVal, pnlVal, extraLeftText = '') {
+      const costRatio = currentVal > 0 ? Math.min(100, Math.max(0, (costVal / currentVal) * 100)) : 100;
+      const profitRatio = Math.max(0, 100 - costRatio);
+      const pnlCls = pnlVal >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      const barCls = pnlVal >= 0 ? 'bg-emerald-500' : 'bg-rose-500';
+
+      return `
+        <div class="space-y-1">
+          <div class="flex flex-wrap justify-between gap-x-2 text-[11px] t-muted">
+            <span class="whitespace-nowrap">Maliyet: <strong class="t-secondary tabular-nums">${formatMoney(costVal)}</strong>${extraLeftText ? ' ' + extraLeftText : ''}</span>
+            <span class="${pnlCls} font-semibold whitespace-nowrap tabular-nums">${formatSignedMoney(pnlVal)}</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden flex">
+            <div class="bg-blue-500 h-1.5 transition-all" style="width: ${costRatio.toFixed(1)}%"></div>
+            <div class="${barCls} h-1.5 transition-all" style="width: ${profitRatio.toFixed(1)}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
     function setFundPeriod(periodKey) {
-      selectedFundPeriod = periodKey;
+      state.selectedFundPeriod = periodKey;
+      saveUiPrefs();
       renderFundsTab();
     }
 
     function setFundSort(sortKey) {
-      fundSortBy = sortKey;
+      state.fundSortBy = sortKey;
+      saveUiPrefs();
       renderFundsTab();
     }
 
     function setAssetSort(sortKey) {
-      assetSortBy = sortKey;
+      state.assetSortBy = sortKey;
+      saveUiPrefs();
       ['value', 'pnlPct', 'pnl'].forEach(k => {
         const btn = document.getElementById('asort-' + k);
         if (btn) {
@@ -1493,13 +1759,15 @@
     }
 
     function renderFundsTab() {
-      if (!appData) return;
-      const totalFundsTry = appData.funds.reduce((s, f) => s + f.marketValue, 0);
-      const totalFundsCost = appData.funds.reduce((s, f) => s + (Number(f.totalCost) || (f.marketValue - f.pnl)), 0);
-      const baseMap = findBaselineFundMap(selectedFundPeriod);
+      if (!state.appData) return;
+      const fundsList = state.appData.funds || [];
+      const totalFundsTry = fundsList.reduce((s, f) => s + f.marketValue, 0);
+      const totalFundsCost = fundsList.reduce((s, f) => s + (Number(f.totalCost) || (f.marketValue - f.pnl)), 0);
+      const baseMap = findBaselineFundMap(state.selectedFundPeriod);
 
+      // Dinamik ilk tarihçe kaydı süresini kullan (sabit FUNDS_BUY_DATE kaldırıldı)
       const now = new Date();
-      const elapsedDaysSinceBuy = Math.max(1, (now.getTime() - FUNDS_BUY_DATE.getTime()) / 86400000);
+      const elapsedDaysSinceBase = Math.max(1, (now.getTime() - dynamicBaseDate.getTime()) / 86400000);
 
       const periodLabels = {
         daily: 'Günlük Net Getiri',
@@ -1508,9 +1776,9 @@
         total: 'Toplam Net Getiri (Maliyet Bazlı)'
       };
 
-      const computedFunds = appData.funds.map(f => {
+      const computedFunds = fundsList.map(f => {
         const costVal = Number(f.totalCost) || Math.max(0, Number(f.marketValue) - Number(f.pnl));
-        if (selectedFundPeriod === 'total') {
+        if (state.selectedFundPeriod === 'total') {
           return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct };
         }
 
@@ -1521,8 +1789,8 @@
           return { ...f, costVal, dispPnl: diff, dispPct: pct };
         }
 
-        if (selectedFundPeriod === 'daily') {
-          const dailyPnl = f.pnl / elapsedDaysSinceBuy;
+        if (state.selectedFundPeriod === 'daily') {
+          const dailyPnl = f.pnl / elapsedDaysSinceBase;
           const prevVal = f.marketValue - dailyPnl;
           const dailyPct = prevVal > 0 ? (dailyPnl / prevVal) : 0;
           return { ...f, costVal, dispPnl: dailyPnl, dispPct: dailyPct };
@@ -1531,10 +1799,9 @@
         return { ...f, costVal, dispPnl: f.pnl, dispPct: f.pnlPct };
       });
 
-      // Sıralama Uygula
       computedFunds.sort((a, b) => {
-        if (fundSortBy === 'pnlPct') return (b.dispPct || 0) - (a.dispPct || 0);
-        if (fundSortBy === 'pnl') return (b.dispPnl || 0) - (a.dispPnl || 0);
+        if (state.fundSortBy === 'pnlPct') return (b.dispPct || 0) - (a.dispPct || 0);
+        if (state.fundSortBy === 'pnl') return (b.dispPnl || 0) - (a.dispPnl || 0);
         return (b.marketValue || 0) - (a.marketValue || 0);
       });
 
@@ -1549,7 +1816,7 @@
               <div class="t-primary text-xl sm:text-2xl font-extrabold mt-0.5 whitespace-nowrap tabular-nums">${formatMoney(totalFundsTry)}</div>
             </div>
             <div class="sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 b-soft flex sm:block items-baseline justify-between gap-2">
-              <div class="t-muted text-xs">${periodLabels[selectedFundPeriod]}</div>
+              <div class="t-muted text-xs">${periodLabels[state.selectedFundPeriod]}</div>
               <div class="text-base sm:text-base lg:text-lg font-bold ${sumColor} sm:mt-0.5 whitespace-nowrap tabular-nums">${formatSignedMoney(periodPnlSum)}</div>
             </div>
           </div>
@@ -1558,19 +1825,19 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="t-muted text-xs font-medium">Dönem:</span>
               <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
-                <button onclick="setFundPeriod('daily')" class="${selectedFundPeriod === 'daily' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Günlük</button>
-                <button onclick="setFundPeriod('weekly')" class="${selectedFundPeriod === 'weekly' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Haftalık</button>
-                <button onclick="setFundPeriod('monthly')" class="${selectedFundPeriod === 'monthly' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Aylık</button>
-                <button onclick="setFundPeriod('total')" class="${selectedFundPeriod === 'total' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Toplam</button>
+                <button onclick="setFundPeriod('daily')" class="${state.selectedFundPeriod === 'daily' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Günlük</button>
+                <button onclick="setFundPeriod('weekly')" class="${state.selectedFundPeriod === 'weekly' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Haftalık</button>
+                <button onclick="setFundPeriod('monthly')" class="${state.selectedFundPeriod === 'monthly' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Aylık</button>
+                <button onclick="setFundPeriod('total')" class="${state.selectedFundPeriod === 'total' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Toplam</button>
               </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="t-muted text-xs font-medium">Sırala:</span>
               <div class="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
-                <button onclick="setFundSort('value')" class="${fundSortBy === 'value' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Tutar (₺)</button>
-                <button onclick="setFundSort('pnlPct')" class="${fundSortBy === 'pnlPct' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Getiri (%)</button>
-                <button onclick="setFundSort('pnl')" class="${fundSortBy === 'pnl' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Net Kâr (₺)</button>
+                <button onclick="setFundSort('value')" class="${state.fundSortBy === 'value' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Tutar (₺)</button>
+                <button onclick="setFundSort('pnlPct')" class="${state.fundSortBy === 'pnlPct' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Getiri (%)</button>
+                <button onclick="setFundSort('pnl')" class="${state.fundSortBy === 'pnl' ? 'range-active' : 't-muted'} px-2.5 py-1 rounded-lg transition">Net Kâr (₺)</button>
               </div>
             </div>
           </div>
@@ -1582,29 +1849,19 @@
               ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
               : 'text-rose-500 bg-rose-500/10 border-rose-500/20';
             const pnlTextCls = f.dispPnl >= 0 ? 'text-emerald-500' : 'text-rose-500';
-            const costRatio = f.marketValue > 0 ? Math.min(100, Math.max(0, (f.costVal / f.marketValue) * 100)) : 100;
-            const profitRatio = Math.max(0, 100 - costRatio);
 
             return `
               <div class="card p-4 lg:p-5 flex flex-col justify-between gap-3">
                 <div class="flex justify-between items-start gap-2">
                   <div class="min-w-0">
-                    <div class="t-primary font-bold text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution}</span></div>
+                    <div class="t-primary font-bold text-base">${f.code} <span class="t-muted text-xs font-normal">• ${f.institution || 'İş Bankası'}</span></div>
                     <div class="t-muted text-xs sm:text-sm line-clamp-1 mt-0.5">${f.name}</div>
                   </div>
                   <span class="text-xs font-bold ${badgeCls} border px-2.5 py-0.5 rounded-lg shrink-0 tabular-nums">${formatSignedPct(f.dispPct)}</span>
                 </div>
 
-                <!-- Maliyet vs. Güncel Değer Karşılaştırma Çubuğu -->
-                <div class="sub-box rounded-xl p-2.5 space-y-1.5">
-                  <div class="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-[11px]">
-                    <span class="t-muted whitespace-nowrap">Maliyet: <strong class="t-secondary tabular-nums">${formatMoney(f.costVal)}</strong></span>
-                    <span class="${pnlTextCls} font-semibold whitespace-nowrap tabular-nums">${f.pnl >= 0 ? 'Kâr Payı' : 'Fark'}: ${formatSignedMoney(f.pnl)}</span>
-                  </div>
-                  <div class="w-full h-2 rounded-full bg-slate-500/20 overflow-hidden flex">
-                    <div class="bg-blue-500 h-2 transition-all" style="width: ${costRatio.toFixed(1)}%"></div>
-                    <div class="${f.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-2 transition-all" style="width: ${profitRatio.toFixed(1)}%"></div>
-                  </div>
+                <div class="sub-box rounded-xl p-2.5">
+                  ${renderCostProgressBar(f.costVal, f.marketValue, f.pnl)}
                 </div>
 
                 <div class="pt-2.5 border-t b-soft flex justify-between items-end gap-2">
@@ -1622,8 +1879,9 @@
     }
 
     function setChartMode(mode) {
-      chartMode = mode;
-      ['total', 'stacked', 'lines'].forEach(m => {
+      state.chartMode = mode;
+      saveUiPrefs();
+      ['total', 'organic', 'stacked', 'lines'].forEach(m => {
         const btn = document.getElementById('cmode-' + m);
         if (btn) {
           btn.className = m === mode
@@ -1633,6 +1891,7 @@
       });
       const subMap = {
         total: `${dynamicBaseLabel} bazlı toplam değer değişimi`,
+        organic: 'Nakit giriş/çıkışlarından arındırılmış kümülatif organik kâr (TWR)',
         stacked: 'Varlık sınıflarının toplam portföye yığılmış katkısı',
         lines: 'Fon, Altın ve Döviz gelişim eğrilerinin karşılaştırması'
       };
@@ -1642,12 +1901,15 @@
     }
 
     function setHistoryRange(range) {
-      currentRange = range;
+      state.currentRange = range;
+      saveUiPrefs();
       ['1W', '1M', '1Y', 'ALL'].forEach(r => {
         const btn = document.getElementById('rng-' + r);
-        btn.className = r === range
-          ? 'range-active px-2.5 py-1 rounded-lg transition'
-          : 't-muted px-2.5 py-1 rounded-lg transition';
+        if (btn) {
+          btn.className = r === range
+            ? 'range-active px-2.5 py-1 rounded-lg transition'
+            : 't-muted px-2.5 py-1 rounded-lg transition';
+        }
       });
       renderHistoryChart();
     }
@@ -1655,15 +1917,50 @@
     function renderHistoryChart() {
       const now = new Date();
       let cutoff = dynamicBaseDate;
-      if (currentRange === '1W') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 7 * 86400000));
-      else if (currentRange === '1M') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 30 * 86400000));
-      else if (currentRange === '1Y') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 365 * 86400000));
+      if (state.currentRange === '1W') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 7 * 86400000));
+      else if (state.currentRange === '1M') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 30 * 86400000));
+      else if (state.currentRange === '1Y') cutoff = new Date(Math.max(dynamicBaseDate.getTime(), now.getTime() - 365 * 86400000));
 
       const filtered = cleanHistorySeries.filter(p => p.dt >= cutoff);
-      const usdRate = (appData && appData.ticker && appData.ticker.usd) ? appData.ticker.usd : 51.01;
+      const usdRate = (state.appData && state.appData.ticker && state.appData.ticker.usd) ? state.appData.ticker.usd : 51.01;
       const gridColor = getCssVar('--chart-grid');
       const tickColor = getCssVar('--chart-tick');
-      const conv = v => displayCurrency === 'USD' ? (Number(v || 0) / usdRate) : Number(v || 0);
+      const conv = v => state.displayCurrency === 'USD' ? (Number(v || 0) / usdRate) : Number(v || 0);
+
+      // Seçili döneme ait kümülatif organik kâr (TWR) serisi oluştur
+      let cumOrganic = 0;
+      const organicSeriesTry = filtered.map((pt, idx) => {
+        if (idx === 0) return 0;
+        const prev = filtered[idx - 1];
+        const stepOrganic = (typeof pt.organicReturn === 'number' && !isNaN(pt.organicReturn) && Math.abs(pt.organicReturn) > 0.001)
+          ? pt.organicReturn
+          : ((pt.total - prev.total) - (Number(pt.netCashFlow) || 0));
+        cumOrganic += stepOrganic;
+        return cumOrganic;
+      });
+
+      // Grafik KPI Özet Şeridi Güncelleme
+      const kpiLowEl = document.getElementById('chartKpiLow');
+      const kpiHighEl = document.getElementById('chartKpiHigh');
+      const kpiChgEl = document.getElementById('chartKpiChange');
+
+      if (filtered.length > 0 && kpiLowEl && kpiHighEl && kpiChgEl) {
+        const refVals = state.chartMode === 'organic' ? organicSeriesTry : filtered.map(h => h.total);
+        const minVal = Math.min(...refVals);
+        const maxVal = Math.max(...refVals);
+        const firstTotal = filtered[0].total;
+        const lastTotal = filtered[filtered.length - 1].total;
+        const periodFlow = filtered.slice(1).reduce((s, p) => s + (Number(p.netCashFlow) || 0), 0);
+        const netDiff = (lastTotal - firstTotal) - periodFlow;
+        const netPct = firstTotal > 0 ? (netDiff / firstTotal) : 0;
+
+        kpiLowEl.innerText = state.chartMode === 'organic' ? formatSignedMoney(minVal) : formatMoney(minVal);
+        kpiHighEl.innerText = state.chartMode === 'organic' ? formatSignedMoney(maxVal) : formatMoney(maxVal);
+        kpiChgEl.innerText = `${formatSignedMoney(netDiff)} (${formatSignedPct(netPct)})`;
+        kpiChgEl.className = netDiff > 0.01
+          ? 'text-xs sm:text-sm font-bold text-emerald-500 tabular-nums mt-0.5'
+          : (netDiff < -0.01 ? 'text-xs sm:text-sm font-bold text-rose-500 tabular-nums mt-0.5' : 't-primary text-xs sm:text-sm font-bold tabular-nums mt-0.5');
+      }
 
       if (histChartObj) histChartObj.destroy();
       const ctx = document.getElementById('histChart').getContext('2d');
@@ -1672,7 +1969,7 @@
       let datasets = [];
       let isStacked = false;
 
-      if (chartMode === 'total') {
+      if (state.chartMode === 'total') {
         const gradient = ctx.createLinearGradient(0, 0, 0, 260);
         gradient.addColorStop(0, 'rgba(37, 99, 235, 0.30)');
         gradient.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
@@ -1688,7 +1985,25 @@
           pointHoverRadius: 5,
           pointBackgroundColor: '#3b82f6'
         }];
-      } else if (chartMode === 'stacked') {
+      } else if (state.chartMode === 'organic') {
+        const lastOrg = organicSeriesTry.length > 0 ? organicSeriesTry[organicSeriesTry.length - 1] : 0;
+        const lineColor = lastOrg >= 0 ? '#10b981' : '#f43f5e';
+        const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+        gradient.addColorStop(0, lastOrg >= 0 ? 'rgba(16, 185, 129, 0.30)' : 'rgba(244, 63, 94, 0.30)');
+        gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+        datasets = [{
+          label: 'Kümülatif Organik Kâr',
+          data: organicSeriesTry.map(v => conv(v)),
+          borderColor: lineColor,
+          backgroundColor: gradient,
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.3,
+          pointRadius: ptRadius,
+          pointHoverRadius: 5,
+          pointBackgroundColor: lineColor
+        }];
+      } else if (state.chartMode === 'stacked') {
         isStacked = true;
         datasets = [
           {
@@ -1789,7 +2104,7 @@
           },
           plugins: {
             legend: {
-              display: chartMode !== 'total',
+              display: state.chartMode === 'stacked' || state.chartMode === 'lines',
               labels: {
                 color: tickColor,
                 usePointStyle: true,
@@ -1800,9 +2115,11 @@
             tooltip: {
               callbacks: {
                 label: c => {
-                  if (isPrivate) return ` ${c.dataset.label}: ••••••`;
-                  const prefix = displayCurrency === 'USD' ? '$' : '₺';
-                  return ` ${c.dataset.label}: ` + prefix + Number(c.parsed.y).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  if (state.isPrivate) return ` ${c.dataset.label}: ••••••`;
+                  const prefix = state.displayCurrency === 'USD' ? '$' : '₺';
+                  const val = Number(c.parsed.y);
+                  const sign = (state.chartMode === 'organic' && val > 0.01) ? '+' : '';
+                  return ` ${c.dataset.label}: ` + sign + prefix + val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 }
               }
             }
@@ -1819,8 +2136,8 @@
                 color: tickColor,
                 font: { size: 11 },
                 callback: v => {
-                  if (isPrivate) return '•••';
-                  const prefix = displayCurrency === 'USD' ? '$' : '₺';
+                  if (state.isPrivate) return '•••';
+                  const prefix = state.displayCurrency === 'USD' ? '$' : '₺';
                   return prefix + Math.round(Number(v)).toLocaleString('tr-TR');
                 }
               }
@@ -1831,18 +2148,18 @@
     }
 
     function renderAssetsTab() {
-      if (!appData) return;
-      const curClasses = getCurrentClassTotals(appData);
+      if (!state.appData) return;
+      const curClasses = getCurrentClassTotals(state.appData);
 
       const sortFn = (a, b, valKey) => {
-        if (assetSortBy === 'pnlPct') return (Number(b.pnlPct) || -999) - (Number(a.pnlPct) || -999);
-        if (assetSortBy === 'pnl') return (Number(b.pnl) || -999999999) - (Number(a.pnl) || -999999999);
+        if (state.assetSortBy === 'pnlPct') return (Number(b.pnlPct) || -999) - (Number(a.pnlPct) || -999);
+        if (state.assetSortBy === 'pnl') return (Number(b.pnl) || -999999999) - (Number(a.pnl) || -999999999);
         return (Number(b[valKey]) || 0) - (Number(a[valKey]) || 0);
       };
 
-      const sortedFx = [...(appData.fx || [])].sort((a, b) => sortFn(a, b, 'value'));
-      const sortedGold = [...(appData.gold || [])].sort((a, b) => sortFn(a, b, 'value'));
-      const sortedCash = [...(appData.cash || [])].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+      const sortedFx = [...(state.appData.fx || [])].sort((a, b) => sortFn(a, b, 'value'));
+      const sortedGold = [...(state.appData.gold || [])].sort((a, b) => sortFn(a, b, 'value'));
+      const sortedCash = [...(state.appData.cash || [])].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
 
       const fxSum = sortedFx.reduce((s, x) => s + x.value, 0);
       const fxTrackedPnl = sortedFx.reduce((s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0), 0);
@@ -1855,9 +2172,9 @@
       fxPnlSubEl.innerHTML = `Alış ort. bazlı net: <span class="font-bold ${fxPnlColor}">${formatSignedMoney(fxTrackedPnl)}</span>`;
 
       document.getElementById('goldTotalBadge').innerText = formatMoney(goldSum);
-      const gold0512Diff = curClasses.gold - (periodBaselines.total ? periodBaselines.total.pt.gold : curClasses.gold);
-      const gold0512Color = gold0512Diff >= 0 ? 'text-emerald-500' : 'text-rose-500';
-      document.getElementById('goldPeriodSub').innerHTML = `${dynamicBaseLabel}'den beri: <span class="font-bold ${gold0512Color}">${formatSignedMoney(gold0512Diff)}</span>`;
+      const goldBaseDiff = curClasses.gold - (periodBaselines.total ? periodBaselines.total.pt.gold : curClasses.gold);
+      const goldBaseColor = goldBaseDiff >= 0 ? 'text-emerald-500' : 'text-rose-500';
+      document.getElementById('goldPeriodSub').innerHTML = `${dynamicBaseLabel}'den beri: <span class="font-bold ${goldBaseColor}">${formatSignedMoney(goldBaseDiff)}</span>`;
 
       document.getElementById('cashTotalBadge').innerText = formatMoney(cashSum);
 
@@ -1865,8 +2182,6 @@
         const hasPnl = x.pnl !== null && x.pnl !== undefined && x.avgCost;
         const pnlCls = hasPnl ? (x.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
         const costVal = hasPnl ? (Number(x.totalCost) || (Number(x.amount) * Number(x.avgCost))) : 0;
-        const costRatio = (hasPnl && x.value > 0) ? Math.min(100, Math.max(0, (costVal / x.value) * 100)) : 100;
-        const profitRatio = Math.max(0, 100 - costRatio);
 
         return `
           <div class="py-3.5 space-y-2">
@@ -1880,18 +2195,7 @@
                 ${hasPnl ? `<div class="text-xs font-semibold ${pnlCls} whitespace-nowrap tabular-nums mt-0.5">${formatSignedMoney(x.pnl)} (${formatSignedPct(x.pnlPct)})</div>` : ''}
               </div>
             </div>
-            ${hasPnl ? `
-              <div class="space-y-1">
-                <div class="flex flex-wrap justify-between gap-x-2 text-[11px] t-muted">
-                  <span class="whitespace-nowrap">Maliyet: ${formatMoney(costVal)} (₺${Number(x.avgCost).toFixed(4)})</span>
-                  <span class="${pnlCls} font-semibold whitespace-nowrap">${formatSignedMoney(x.pnl)}</span>
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden flex">
-                  <div class="bg-blue-500 h-1.5" style="width: ${costRatio.toFixed(1)}%"></div>
-                  <div class="${x.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-1.5" style="width: ${profitRatio.toFixed(1)}%"></div>
-                </div>
-              </div>
-            ` : ''}
+            ${hasPnl ? renderCostProgressBar(costVal, x.value, x.pnl, `(₺${Number(x.avgCost).toFixed(4)})`) : ''}
           </div>
         `;
       }).join('');
@@ -1901,8 +2205,6 @@
         const hasPnl = g.pnl !== null && g.pnl !== undefined && g.avgCost;
         const pnlCls = hasPnl ? (g.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
         const costVal = hasPnl ? (Number(g.totalCost) || (Number(g.amount) * Number(g.avgCost))) : 0;
-        const costRatio = (hasPnl && g.value > 0) ? Math.min(100, Math.max(0, (costVal / g.value) * 100)) : 100;
-        const profitRatio = Math.max(0, 100 - costRatio);
 
         return `
           <div class="py-3.5 space-y-2">
@@ -1919,18 +2221,7 @@
                 }
               </div>
             </div>
-            ${hasPnl ? `
-              <div class="space-y-1">
-                <div class="flex flex-wrap justify-between gap-x-2 text-[11px] t-muted">
-                  <span class="whitespace-nowrap">Maliyet: ${formatMoney(costVal)}</span>
-                  <span class="${pnlCls} font-semibold whitespace-nowrap">${formatSignedMoney(g.pnl)}</span>
-                </div>
-                <div class="w-full h-1.5 rounded-full bg-slate-500/20 overflow-hidden flex">
-                  <div class="bg-blue-500 h-1.5" style="width: ${costRatio.toFixed(1)}%"></div>
-                  <div class="${g.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-1.5" style="width: ${profitRatio.toFixed(1)}%"></div>
-                </div>
-              </div>
-            ` : ''}
+            ${hasPnl ? renderCostProgressBar(costVal, g.value, g.pnl) : ''}
           </div>
         `;
       }).join('');
@@ -1944,14 +2235,14 @@
     }
 
     function renderCustodyCards() {
-      if (!appData) return;
-      const visibleCustody = showZeroCustody
-        ? appData.custody
-        : appData.custody.filter(c => Number(c.value) > 0.01);
+      if (!state.appData) return;
+      const visibleCustody = state.showZeroCustody
+        ? state.appData.custody
+        : state.appData.custody.filter(c => Number(c.value) > 0.01);
 
       document.getElementById('custodyList').innerHTML = visibleCustody.map(c => {
         const pct = (c.share * 100).toFixed(1);
-        const safeInst = c.institution.replace(/'/g, "\'");
+        const safeInst = c.institution.replace(/'/g, "\\'");
         return `
           <div onclick="openCustodyDetail('${safeInst}')" class="sub-box rounded-xl p-4 space-y-2.5 cursor-pointer hover:border-blue-500/60 hover:bg-blue-500/5 transition group">
             <div class="flex justify-between items-center text-sm sm:text-base">
@@ -1972,7 +2263,7 @@
     }
 
     function setTxFilter(cls) {
-      txClassFilter = cls;
+      state.txClassFilter = cls;
       ['ALL', 'Fon', 'Altın', 'Döviz', 'Nakit TL'].forEach(k => {
         const btn = document.getElementById('txf-' + k);
         if (btn) {
@@ -1984,12 +2275,49 @@
       renderTransactions();
     }
 
+    // Çift Dokunuşlu Güvenli Silme Onayı + Optimistic UI
+    function handleDeleteClick(rowNum) {
+      if (state.pendingDeleteRow === rowNum) {
+        if (state.pendingDeleteTimer) clearTimeout(state.pendingDeleteTimer);
+        state.pendingDeleteRow = null;
+        executeDeleteTx(rowNum);
+        return;
+      }
+
+      state.pendingDeleteRow = rowNum;
+      if (state.pendingDeleteTimer) clearTimeout(state.pendingDeleteTimer);
+      renderTransactions();
+
+      state.pendingDeleteTimer = setTimeout(() => {
+        state.pendingDeleteRow = null;
+        renderTransactions();
+      }, 3000);
+    }
+
+    async function executeDeleteTx(rowNum) {
+      const backupTxs = [...(state.appData.transactions || [])];
+      state.appData.transactions = backupTxs.filter(t => Number(t.rowNum) !== Number(rowNum));
+      renderTransactions();
+      showToast('Kayıt siliniyor...', 'info');
+
+      try {
+        const res = await callApi({ action: 'delete', rowNum: rowNum }, true);
+        persistCache(res);
+        render(res);
+        showToast('İşlem kaydı silindi', 'success');
+      } catch (e) {
+        state.appData.transactions = backupTxs;
+        renderTransactions();
+        showToast('Silme başarısız oldu, kayıt geri yüklendi', 'error');
+      }
+    }
+
     function renderTransactions() {
-      if (!appData) return;
+      if (!state.appData) return;
       const query = (document.getElementById('txSearchInput').value || '').trim().toLowerCase();
-      const allTxs = appData.transactions || [];
+      const allTxs = state.appData.transactions || [];
       const filtered = allTxs.filter(t => {
-        if (txClassFilter !== 'ALL' && String(t.assetClass).trim() !== txClassFilter) return false;
+        if (state.txClassFilter !== 'ALL' && String(t.assetClass).trim() !== state.txClassFilter) return false;
         if (query) {
           const hay = `${t.code} ${t.name} ${t.institution} ${t.type} ${t.notes}`.toLowerCase();
           if (!hay.includes(query)) return false;
@@ -1998,6 +2326,14 @@
       });
 
       document.getElementById('txCountLabel').innerText = `${filtered.length} kayıt gösteriliyor (toplam ${allTxs.length})`;
+
+      const renderDeleteBtn = (rowNum, isDesktop) => {
+        const isArmed = state.pendingDeleteRow === rowNum;
+        if (isArmed) {
+          return `<button onclick="handleDeleteClick(${rowNum})" class="text-xs font-bold bg-rose-600 text-white px-3 ${isDesktop ? 'py-1' : 'py-1.5'} rounded-lg shrink-0 transition animate-pulse">Onayla?</button>`;
+        }
+        return `<button onclick="handleDeleteClick(${rowNum})" class="text-xs text-rose-500 ${isDesktop ? 'hover:bg-rose-500/15 py-1' : 'py-1.5'} border border-rose-500/30 px-3 rounded-lg shrink-0 transition">Sil</button>`;
+      };
 
       document.getElementById('txListMobile').innerHTML = filtered.length === 0
         ? '<p class="t-muted text-sm py-4 text-center">Eşleşen işlem kaydı bulunamadı.</p>'
@@ -2011,15 +2347,13 @@
               </div>
               <div class="t-secondary text-xs truncate mt-1">${t.name} • ${t.institution}</div>
               <div class="t-muted text-xs mt-0.5">
-                Miktar: ${isPrivate ? '•••' : t.qty}
-                ${t.unitPrice && t.unitPrice !== '-' ? ' • Birim: ' + (isPrivate ? '•••' : t.unitPrice) : ''}
-                ${t.totalCost && t.totalCost !== '-' ? ' • Toplam: ' + (isPrivate ? '•••' : t.totalCost) : ''}
+                Miktar: ${state.isPrivate ? '•••' : t.qty}
+                ${t.unitPrice && t.unitPrice !== '-' ? ' • Birim: ' + (state.isPrivate ? '•••' : t.unitPrice) : ''}
+                ${t.totalCost && t.totalCost !== '-' ? ' • Toplam: ' + (state.isPrivate ? '•••' : t.totalCost) : ''}
                 ${t.notes ? ' • ' + t.notes : ''}
               </div>
             </div>
-            <button onclick="removeTx(${t.rowNum})" class="text-xs text-rose-500 border border-rose-500/30 px-3 py-1.5 rounded-lg shrink-0">
-              Sil
-            </button>
+            ${renderDeleteBtn(t.rowNum, false)}
           </div>
         `).join('');
 
@@ -2032,31 +2366,28 @@
             <td class="t-primary py-3 px-3 font-bold whitespace-nowrap">${t.code}</td>
             <td class="t-primary py-3 px-3">${t.name}</td>
             <td class="py-3 px-3 whitespace-nowrap"><span class="sub-box t-secondary text-xs px-2 py-0.5 rounded">${t.type}</span></td>
-            <td class="t-primary py-3 px-3 text-right font-semibold tabular-nums whitespace-nowrap">${isPrivate ? '•••' : t.qty}</td>
-            <td class="t-secondary py-3 px-3 text-right tabular-nums whitespace-nowrap">${isPrivate ? '•••' : (t.unitPrice || '-')}</td>
-            <td class="t-secondary py-3 px-3 text-right tabular-nums whitespace-nowrap">${isPrivate ? '•••' : (t.totalCost || '-')}</td>
+            <td class="t-primary py-3 px-3 text-right font-semibold tabular-nums whitespace-nowrap">${state.isPrivate ? '•••' : t.qty}</td>
+            <td class="t-secondary py-3 px-3 text-right tabular-nums whitespace-nowrap">${state.isPrivate ? '•••' : (t.unitPrice || '-')}</td>
+            <td class="t-secondary py-3 px-3 text-right tabular-nums whitespace-nowrap">${state.isPrivate ? '•••' : (t.totalCost || '-')}</td>
             <td class="t-secondary py-3 px-3 whitespace-nowrap">${t.institution}</td>
             <td class="t-muted py-3 px-3 text-xs">${t.notes || '-'}</td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
-              <button onclick="removeTx(${t.rowNum})" class="text-xs text-rose-500 hover:bg-rose-500/15 border border-rose-500/30 px-3 py-1 rounded-lg transition">
-                Sil
-              </button>
+              ${renderDeleteBtn(t.rowNum, true)}
             </td>
           </tr>
         `).join('');
     }
 
     function render(data) {
-      data.custody = computeExactCustody(data);
-      (data.funds || []).forEach(f => { f.institution = 'İş Bankası'; });
-      appData = data;
+      data.custody = computeCustodyFromAssets(data);
+      state.appData = data;
 
       document.getElementById('skeletonView').classList.add('hidden');
       document.getElementById('mainView').classList.remove('hidden');
 
-      document.getElementById('eyeOpenIcon').classList.toggle('hidden', isPrivate);
-      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !isPrivate);
-      document.getElementById('currencyBadge').innerText = displayCurrency;
+      document.getElementById('eyeOpenIcon').classList.toggle('hidden', state.isPrivate);
+      document.getElementById('eyeClosedIcon').classList.toggle('hidden', !state.isPrivate);
+      document.getElementById('currencyBadge').innerText = state.displayCurrency;
       document.getElementById('updatedAt').innerText = data.updatedAt;
       updateFreshnessLabel();
 
@@ -2071,12 +2402,12 @@
       document.getElementById('tk-eur-desk').innerText = eurTxt;
       document.getElementById('tk-gold-desk').innerText = goldTxt;
 
-      const primaryFormatted = displayCurrency === 'TRY'
+      const primaryFormatted = state.displayCurrency === 'TRY'
         ? formatMoney(data.totalValue, 'TRY')
         : formatMoney(data.totalValue, 'USD');
 
       document.getElementById('totalPrimary').innerText = primaryFormatted;
-      document.getElementById('totalSecondary').innerText = displayCurrency === 'TRY'
+      document.getElementById('totalSecondary').innerText = state.displayCurrency === 'TRY'
         ? (formatMoney(data.totalValue, 'USD') + ' USD')
         : (formatMoney(data.totalValue, 'TRY') + ' TRY');
 
@@ -2085,6 +2416,7 @@
 
       const curClasses = getCurrentClassTotals(data);
 
+      // Esnek tarihçe filtresi: Sadece p.total > 0 ve en az bir varlık sınıfının > 0 olması yeterli
       cleanHistorySeries = (data.history || [])
         .map(h => {
           const dt = parseHistDate(h.date);
@@ -2100,15 +2432,15 @@
             funds: Number(h.funds) || 0,
             fx: Number(h.fx) || 0,
             cash: Number(h.cash) || 0,
+            netCashFlow: Number(h.netCashFlow) || 0,
+            organicReturn: Number(h.organicReturn) || 0,
             fundMap: h.fundMap || null
           };
         })
         .filter(p =>
           p.dt &&
-          p.total > 100000 &&
-          p.gold > 0 &&
-          p.funds > 0 &&
-          p.fx > 0
+          p.total > 0 &&
+          (p.gold > 0 || p.funds > 0 || p.fx > 0 || p.cash > 0)
         );
 
       if (cleanHistorySeries.length === 0) {
@@ -2122,6 +2454,8 @@
           funds: curClasses.funds,
           fx: curClasses.fx,
           cash: curClasses.cash,
+          netCashFlow: 0,
+          organicReturn: 0,
           fundMap: null
         });
       } else {
@@ -2135,6 +2469,8 @@
             funds: curClasses.funds,
             fx: curClasses.fx,
             cash: curClasses.cash,
+            netCashFlow: 0,
+            organicReturn: (data.totalValue - last.total),
             fundMap: null
           });
         }
@@ -2142,22 +2478,35 @@
 
       computePeriodChanges(data, cleanHistorySeries);
       renderAttributionStrip();
-      renderHistoryChart();
+      setChartMode(state.chartMode);
 
       const doughnutBorder = getCssVar('--doughnut-border');
 
-      document.getElementById('allocList').innerHTML = data.allocation.map((a, idx) => `
-        <div class="sub-box flex items-center justify-between rounded-xl px-3.5 py-3">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-3 h-3 rounded-full shrink-0" style="background:${ALLOC_COLORS[idx % ALLOC_COLORS.length]}"></span>
-            <div class="truncate">
-              <div class="t-primary font-semibold text-sm truncate">${a.name}</div>
-              <div class="t-muted text-xs">%${(a.currentPct * 100).toFixed(2)}</div>
+      document.getElementById('allocList').innerHTML = data.allocation.map((a, idx) => {
+        const curPctNum = a.currentPct * 100;
+        const hasTarget = typeof a.targetPct === 'number' && a.targetPct > 0;
+        const targetPctNum = hasTarget ? a.targetPct * 100 : null;
+        const diffPct = hasTarget ? (curPctNum - targetPctNum) : 0;
+        const targetSub = hasTarget
+          ? `<span class="opacity-75"> / Hedef %${targetPctNum.toFixed(0)}</span>`
+          : '';
+
+        return `
+          <div class="sub-box flex items-center justify-between rounded-xl px-3.5 py-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background:${ALLOC_COLORS[idx % ALLOC_COLORS.length]}"></span>
+              <div class="truncate">
+                <div class="t-primary font-semibold text-sm truncate">${a.name}</div>
+                <div class="t-muted text-xs">%${curPctNum.toFixed(2)}${targetSub}</div>
+              </div>
+            </div>
+            <div class="text-right ml-2 shrink-0">
+              <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums">${formatMoney(a.value)}</div>
+              ${hasTarget && Math.abs(diffPct) >= 1 ? `<div class="text-[10px] font-semibold ${diffPct > 0 ? 'text-amber-500' : 'text-blue-400'} tabular-nums">${diffPct > 0 ? '+' : ''}%${diffPct.toFixed(1)} sapma</div>` : ''}
             </div>
           </div>
-          <div class="t-primary font-bold text-sm whitespace-nowrap tabular-nums ml-2">${formatMoney(a.value)}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       if (allocChartObj) allocChartObj.destroy();
       allocChartObj = new Chart(document.getElementById('allocChart'), {
@@ -2181,7 +2530,7 @@
               callbacks: {
                 label: ctx => {
                   const pct = data.totalValue > 0 ? ((ctx.parsed / data.totalValue) * 100).toFixed(1) : '0.0';
-                  return isPrivate ? ` ${ctx.label}: %${pct}` : ` ${ctx.label}: ${formatMoney(ctx.parsed)} (%${pct})`;
+                  return state.isPrivate ? ` ${ctx.label}: %${pct}` : ` ${ctx.label}: ${formatMoney(ctx.parsed)} (%${pct})`;
                 }
               }
             }
@@ -2192,7 +2541,7 @@
       const activeCustody = data.custody.filter(c => Number(c.value) > 0.01);
       document.getElementById('overviewCustodyPreview').innerHTML = activeCustody.slice(0, 4).map(c => {
         const pct = (c.share * 100).toFixed(1);
-        const safeInst = c.institution.replace(/'/g, "\'");
+        const safeInst = c.institution.replace(/'/g, "\\'");
         return `
           <div onclick="openCustodyDetail('${safeInst}')" class="cursor-pointer rounded-xl p-2 -mx-2 hover:bg-blue-500/10 transition space-y-1.5">
             <div class="flex justify-between text-xs">
@@ -2209,29 +2558,34 @@
       const totalFundsTry = data.funds.reduce((s, f) => s + f.marketValue, 0);
       const totalFundsPnl = data.funds.reduce((s, f) => s + f.pnl, 0);
       document.getElementById('overviewFundsSub').innerText =
-        `${data.funds.length} aktif fon • Toplam ${formatMoney(totalFundsTry)} (+${formatMoney(totalFundsPnl)})`;
+        `${data.funds.length} aktif fon • Toplam ${formatMoney(totalFundsTry)} (${formatSignedMoney(totalFundsPnl)})`;
 
-      document.getElementById('overviewFundsPreview').innerHTML = data.funds.map(f => `
-        <div onclick="switchTab('funds')" class="sub-box rounded-xl p-4 flex flex-col justify-between gap-3 cursor-pointer hover:border-blue-500/50 transition">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="t-primary font-extrabold text-sm">${f.code}</span>
-              <span class="text-[11px] text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-bold tabular-nums">+%${(f.pnlPct * 100).toFixed(2)}</span>
-            </div>
-            <div class="t-muted text-[11px] line-clamp-1 mt-1">${f.name}</div>
-          </div>
-          <div class="flex items-end justify-between gap-2 pt-2.5 border-t b-soft">
+      document.getElementById('overviewFundsPreview').innerHTML = data.funds.map(f => {
+        const pos = f.pnl >= 0;
+        const badgeCls = pos ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' : 'text-rose-500 bg-rose-500/10 border-rose-500/20';
+        const pnlCls = pos ? 'text-emerald-500' : 'text-rose-500';
+        return `
+          <div onclick="switchTab('funds')" class="sub-box rounded-xl p-4 flex flex-col justify-between gap-3 cursor-pointer hover:border-blue-500/50 transition">
             <div>
-              <div class="t-muted text-[10px] tabular-nums">${formatQty(f.lots, 0)} lot</div>
-              <div class="t-muted text-[10px] tabular-nums">₺${f.price.toFixed(4)}</div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="t-primary font-extrabold text-sm">${f.code}</span>
+                <span class="text-[11px] ${badgeCls} border px-2 py-0.5 rounded-md font-bold tabular-nums">${formatSignedPct(f.pnlPct)}</span>
+              </div>
+              <div class="t-muted text-[11px] line-clamp-1 mt-1">${f.name}</div>
             </div>
-            <div class="text-right">
-              <div class="t-primary font-bold text-sm tabular-nums">${formatMoney(f.marketValue)}</div>
-              <div class="text-[10px] text-emerald-500 font-semibold tabular-nums">+${formatMoney(f.pnl)}</div>
+            <div class="flex items-end justify-between gap-2 pt-2.5 border-t b-soft">
+              <div>
+                <div class="t-muted text-[10px] tabular-nums">${formatQty(f.lots, 0)} lot</div>
+                <div class="t-muted text-[10px] tabular-nums">₺${f.price.toFixed(4)}</div>
+              </div>
+              <div class="text-right">
+                <div class="t-primary font-bold text-sm tabular-nums">${formatMoney(f.marketValue)}</div>
+                <div class="text-[10px] ${pnlCls} font-semibold tabular-nums">${formatSignedMoney(f.pnl)}</div>
+              </div>
             </div>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       updateHeroVisibility();
       renderFundsTab();
@@ -2241,36 +2595,66 @@
     }
 
     async function submitTx() {
+      const code = document.getElementById('f-code').value.trim().toUpperCase();
+      const qty = Number(document.getElementById('f-qty').value) || 0;
+      if (!code || qty <= 0) {
+        showToast('Lütfen geçerli bir kod ve miktar girin', 'error');
+        return;
+      }
+
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
       btn.innerText = 'Kaydediliyor...';
+
+      const payload = {
+        date: document.getElementById('f-date').value,
+        assetClass: document.getElementById('f-class').value,
+        code: code,
+        type: document.getElementById('f-type').value,
+        name: document.getElementById('f-name').value,
+        qty: qty,
+        unitPrice: document.getElementById('f-price').value,
+        institution: document.getElementById('f-inst').value,
+        notes: document.getElementById('f-notes').value
+      };
+
+      // Optimistic UI: Modalı hemen kapatıp işlem listesine önizleme satırı ekle
+      closeModal();
+      const unitP = Number(payload.unitPrice) || 0;
+      const optimisticItem = {
+        rowNum: Date.now(),
+        date: payload.date,
+        assetClass: payload.assetClass,
+        code: payload.code,
+        name: payload.name || payload.code,
+        type: payload.type,
+        qty: String(payload.qty),
+        unitPrice: unitP > 0 ? String(unitP) : '-',
+        totalCost: unitP > 0 ? String((payload.qty * unitP).toFixed(2)) : '-',
+        institution: payload.institution,
+        notes: payload.notes || 'Kaydediliyor...'
+      };
+      if (state.appData && state.appData.transactions) {
+        state.appData.transactions.unshift(optimisticItem);
+        renderTransactions();
+      }
+      showToast('İşlem tabloya kaydediliyor...', 'info');
+
       try {
-        const payload = {
-          date: document.getElementById('f-date').value,
-          assetClass: document.getElementById('f-class').value,
-          code: document.getElementById('f-code').value,
-          type: document.getElementById('f-type').value,
-          name: document.getElementById('f-name').value,
-          qty: document.getElementById('f-qty').value,
-          unitPrice: document.getElementById('f-price').value,
-          institution: document.getElementById('f-inst').value,
-          notes: document.getElementById('f-notes').value
-        };
-        const res = await callApi({ action: 'add', payload: JSON.stringify(payload) });
-        closeModal();
+        const res = await callApi({ action: 'add', payload: payload }, true);
         persistCache(res);
         render(res);
+        showToast('İşlem başarıyla kaydedildi', 'success');
+      } catch (e) {
+        if (state.appData && state.appData.transactions) {
+          state.appData.transactions = state.appData.transactions.filter(t => t.rowNum !== optimisticItem.rowNum);
+          renderTransactions();
+        }
+        showToast('İşlem kaydedilemedi, bağlantı hatası', 'error');
       } finally {
         btn.disabled = false;
         btn.innerText = 'Tabloya Kaydet';
       }
-    }
-
-    async function removeTx(rowNum) {
-      if (!confirm('Bu işlem kaydı tablodan kalıcı olarak silinsin mi?')) return;
-      const res = await callApi({ action: 'delete', rowNum: rowNum });
-      persistCache(res);
-      render(res);
     }
 
     loadInitial();
