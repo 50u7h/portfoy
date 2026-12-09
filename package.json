@@ -1,0 +1,19 @@
+{
+  "name": "portfoy",
+  "version": "2.3.1",
+  "private": true,
+  "description": "Google Sheets tabanlı kişisel portföy takip uygulaması",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./assets/tailwind.css --minify",
+    "build:vendor": "node scripts/build-vendor.js",
+    "build:icons": "node scripts/generate-icons.js",
+    "build": "npm run build:icons && npm run build:css && npm run build:vendor",
+    "check": "node scripts/check.js",
+    "test": "node --test tests && npm run check",
+    "serve": "npx --yes serve . -l 4173"
+  },
+  "devDependencies": {
+    "chart.js": "^4.4.7",
+    "tailwindcss": "^3.4.17"
+  }
+}
