@@ -51,7 +51,7 @@ Ayrıca ilk yazma işleminde `İşlem Günlüğü` adlı denetim sekmesi oluştu
    - Erişim: GitHub Pages gibi farklı bir alan adından kullanacaksanız **Herkes** seçilmelidir. "Yalnızca ben" seçeneği Google oturumu/CORS nedeniyle statik ön yüzden çalışmaz.
    - Bu durumda tek kapı API şifresidir: en az 16 karakterlik, tahmin edilemeyen bir şifre kullanın ve sızma şüphesinde hemen değiştirin.
 5. Dağıtım URL'sini (`https://script.google.com/macros/s/.../exec`) kaydedin.
-6. Tetikleyiciyi kurmak için editörde `installTriggers()` fonksiyonunu bir kez çalıştırın. Bu, `portfolioHistory` fonksiyonunu 15 dakikada bir çalıştırır; fonksiyon hangi anlarda gerçek snapshot yazacağına kendi karar verir.
+6. Tetikleyiciyi kurmak için editörde `installTriggers()` fonksiyonunu bir kez çalıştırın. Bu, `portfolioHistory` fonksiyonunu 15 dakikada bir çalıştırır (kurlar taze kalır). `Tarihçe`'ye günde 8-12 kayıt yazılır: hafta içi her 2 saatlik dilimde en az bir kayıt, anlamlı değişimde en fazla 4 ek kayıt; hafta sonu 1, gece 00:00-08:00 arası 0.
 7. E-tabloyu yenileyin; **Portföy** menüsünden kurları elle güncelleyebilirsiniz.
 
 > Not: `appsscript.json` yalnızca saat dilimi, çalışma zamanı ve OAuth kapsamlarını tanımlar. Web uygulaması erişim ayarını değiştirmez.
@@ -103,7 +103,7 @@ Hata yanıtı:
 - **Nakit akışı:** Snapshot, `Oluşturulma` zamanı penceresini kullanır. Aynı gün snapshot sonrası girilen nakit hareketi kaçmaz. Eski kayıtlarda oluşturulma zamanı yoksa değer tarihi gün sonu kabul edilir.
 - **Formüller:** `Piyasa Verileri` sayfasındaki hücrelerde formül varsa canlı kur yazılmaz; yalnızca formülsüz statik hücreler güncellenir.
 - **Maliyet:** İşlem geçmişinde maliyet yoksa uydurma ortalama maliyet kullanılmaz; kâr/zarar "bilinmiyor" kalır.
-- **Tarihçe:** 400 satır sınırı kaldırıldı. Eski kayıtlar günlük, iki yıldan eskiler haftalık toplanır; akış toplamları korunur.
+- **Tarihçe:** 400 satır sınırı kaldırıldı. Snapshot sıklığı günde 8-12 kayıtla sınırlıdır (hafta sonu 1, gece 0); eski kayıtlar günlük, iki yıldan eskiler haftalık toplanır ve akış toplamları korunur.
 - **Katkı analizi:** Günlük/haftalık/aylık görünümde alım/satım tutarları performanstan arındırılır; yeni alınan varlık "kâr" gibi görünmez.
 
 ## Güvenlik

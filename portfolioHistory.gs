@@ -1,5 +1,5 @@
 /**
- * Portföy Takip Sistemi - Google Apps Script Backend (v2.3)
+ * Portföy Takip Sistemi - Google Apps Script Backend (v2.3.2)
  *
  * Güvenlik ve veri bütünlüğü iyileştirmeleri (v2.3):
  * 1. Token yalnızca ScriptProperties ('PF_API_TOKEN') üzerinden, sabit zamanlı karşılaştırmayla doğrulanır.
@@ -9,6 +9,8 @@
  * 5. Piyasa verilerindeki formüller asla statik değerle ezilmez; bozuk formüller yalnızca raporlanır.
  * 6. Nakit akışı, işlemin kayıt zamanı (createdAt) üzerinden hesaplanır; aynı gün girilen işlemler kaçmaz.
  * 7. Tarihçe, 400 satırla sınırlanmaz; eski kayıtlar günlük olarak toplanarak 1Y/ALL grafikleri korunur.
+ * 8. Tarihçe günde 8-12 kayıtla sınırlanır: 2 saatlik dilimlerde en az bir kayıt,
+ *    anlamlı değişimde en fazla 4 ek kayıt; hafta sonu günde 1, gece 0.
  */
 
 const SHEET_NAMES = {
@@ -27,6 +29,17 @@ const AUDIT_SHEET_NAME = 'İşlem Günlüğü';
 const MAX_TRANSACTIONS_IN_RESPONSE = 300;
 const MAX_HISTORY_ROWS_TO_READ = 20000;
 const MAX_HISTORY_POINTS = 1200;
+
+// Tarihçe snapshot politikası: günde 8-12 kayıt.
+const HISTORY_START_HOUR = 8;
+const HISTORY_BUCKET_HOURS = 2;
+const HISTORY_TAIL_ROWS = 20;
+const HISTORY_MIN_GAP_MINUTES = 60;
+const HISTORY_MAX_EXTRA_SNAPSHOTS = 4;
+const HISTORY_DAILY_CAP = 12;
+const HISTORY_TOTAL_MIN_DIFF = 250;
+const HISTORY_FUND_MIN_DIFF = 100;
+const HISTORY_CHANGE_PCT = 0.0025; // %0,25
 
 const VALID_ASSET_CLASSES = ['Fon', 'Altın', 'Döviz', 'Nakit TL'];
 const VALID_TX_TYPES = ['Alış', 'Satış', 'Mevcut Varlık', 'Nakit Girişi', 'Nakit Çıkışı'];
@@ -654,9 +667,64 @@ function trackHealthAndAlert(isHealthy, reason) {
   }
 }
 
-/**
- * Günde 6–8 Akıllı Kayıt (Smart Snapshot)
+/*
+ * Tarihçe kayıt sıklığı politikası (günde 8-12 kayıt):
+ * - Hafta içi 08:00-23:59 arası 2 saatlik dilimlerin her birinde en az bir kayıt.
+ * - Aynı dilimde anlamlı hareket varsa ve son kayıttan en az 60 dk geçtiyse
+ *   günde en fazla 4 ek kayıt.
+ * - Günün ilk kaydı her zaman; hafta sonu yalnızca ilk kayıt.
+ * - 00:00-07:59 arasında kayıt yok.
  */
+
+/**
+ * Son Tarihçe satırlarını analiz eder: bugünkü kayıt sayısı, dolu 2 saatlik
+ * dilimler ve kullanılan ek kayıt hakkı. Test edilebilir saf fonksiyondur.
+ */
+function analyzeHistoryTail_(rows, tz, todayStr) {
+  var stats = { count: 0, coveredBuckets: {}, extras: 0 };
+  if (!rows || !rows.length) return stats;
+
+  rows.forEach(function(row) {
+    var d = parseSheetDate_(row[0]);
+    if (!d) return;
+    if (Utilities.formatDate(d, tz, 'yyyy-MM-dd') !== todayStr) return;
+
+    stats.count++;
+    var h = Number(Utilities.formatDate(d, tz, 'H'));
+    var bucket = Math.floor((h - HISTORY_START_HOUR) / HISTORY_BUCKET_HOURS);
+    if (bucket >= 0) stats.coveredBuckets[bucket] = true;
+  });
+
+  var coveredCount = Object.keys(stats.coveredBuckets).length;
+  stats.extras = Math.max(0, stats.count - coveredCount);
+  return stats;
+}
+
+/**
+ * Snapshot yazılıp yazılmayacağına karar verir. Test edilebilir saf fonksiyondur.
+ */
+function shouldWriteHistorySnapshot_(ctx) {
+  if (ctx.isFirstRecordToday) return true;
+  if (ctx.isWeekend) return false;
+  if (ctx.todayCount >= HISTORY_DAILY_CAP) return false;
+  if (ctx.elapsedMinutes < HISTORY_MIN_GAP_MINUTES) return false;
+
+  // İçinde henüz kayıt olmayan 2 saatlik dilim: değişim olmasa da yaz.
+  if (!ctx.bucketCovered) return true;
+
+  // Dilim doluysa yalnızca anlamlı değişimde ve ek kayıt hakkı varsa yaz.
+  if (ctx.extrasToday >= HISTORY_MAX_EXTRA_SNAPSHOTS) return false;
+
+  var prevTotal = Math.abs(Number(ctx.prevTotal) || 0);
+  var prevFund = Math.abs(Number(ctx.prevFund) || 0);
+  var totalDiff = Math.abs((Number(ctx.total) || 0) - (Number(ctx.prevTotal) || 0));
+  var fundDiff = Math.abs((Number(ctx.fund) || 0) - (Number(ctx.prevFund) || 0));
+  var totalThreshold = Math.max(HISTORY_TOTAL_MIN_DIFF, prevTotal * HISTORY_CHANGE_PCT);
+  var fundThreshold = Math.max(HISTORY_FUND_MIN_DIFF, prevFund * HISTORY_CHANGE_PCT);
+
+  return totalDiff >= totalThreshold || fundDiff >= fundThreshold;
+}
+
 function portfolioHistory() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return;
@@ -702,24 +770,37 @@ function portfolioHistory() {
     trackHealthAndAlert(true, '');
 
     var lastRow = hist.getLastRow();
-    var prevTotal = lastRow > 1 ? Number(hist.getRange(lastRow, 2).getValue()) || toplam : 0;
-    var prevFon = lastRow > 1 ? Number(hist.getRange(lastRow, 5).getValue()) || 0 : 0;
-    var prevDateRaw = lastRow > 1 ? hist.getRange(lastRow, 1).getValue() : null;
-    var prevDate = parseSheetDate_(prevDateRaw);
-    var prevDayStr = prevDate ? Utilities.formatDate(prevDate, tz, 'yyyy-MM-dd') : '';
-    var isFirstRecordToday = (prevDayStr !== todayStr);
+    var tailRows = [];
+    var prevDate = null;
+    var prevTotal = 0;
+    var prevFon = 0;
 
-    if ((dayOfWeek === 6 || dayOfWeek === 7) && !isFirstRecordToday) {
-      return;
+    if (lastRow > 1) {
+      var tailStart = Math.max(2, lastRow - HISTORY_TAIL_ROWS + 1);
+      tailRows = hist.getRange(tailStart, 1, lastRow - tailStart + 1, 5).getValues();
+      var lastSnapshot = tailRows[tailRows.length - 1];
+      prevDate = parseSheetDate_(lastSnapshot[0]);
+      prevTotal = Number(lastSnapshot[1]) || toplam;
+      prevFon = Number(lastSnapshot[4]) || 0;
     }
 
-    if (!isFirstRecordToday && prevDate) {
-      var elapsedMinutes = (date.getTime() - prevDate.getTime()) / 60000;
-      var totalDiff = Math.abs(toplam - prevTotal);
-      var fundChanged = Math.abs(fon - prevFon) > 1;
+    var todayStats = analyzeHistoryTail_(tailRows, tz, todayStr);
+    var elapsedMinutes = prevDate ? (date.getTime() - prevDate.getTime()) / 60000 : Infinity;
+    var currentBucket = Math.floor((hour - HISTORY_START_HOUR) / HISTORY_BUCKET_HOURS);
 
-      if (elapsedMinutes < 45 && !fundChanged) return;
-      if (elapsedMinutes < 115 && totalDiff < 250 && !fundChanged) return;
+    if (!shouldWriteHistorySnapshot_({
+      isFirstRecordToday: todayStats.count === 0,
+      isWeekend: dayOfWeek === 6 || dayOfWeek === 7,
+      todayCount: todayStats.count,
+      extrasToday: todayStats.extras,
+      bucketCovered: !!todayStats.coveredBuckets[currentBucket],
+      elapsedMinutes: elapsedMinutes,
+      total: toplam,
+      prevTotal: prevTotal,
+      fund: fon,
+      prevFund: prevFon
+    })) {
+      return;
     }
 
     var fundRows = readDynamicSection(fundsSheet, 4, 11, ['TOPLAM', 'TOPLAM FON']);

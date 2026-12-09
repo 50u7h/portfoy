@@ -13,6 +13,8 @@ function formatDateStub(dt, tz, fmt) {
   const d = String(dt.getUTCDate()).padStart(2, '0');
   if (fmt === 'yyyy-MM-dd') return `${y}-${m}-${d}`;
   if (fmt === 'yyyy-ww') return `${y}-${Math.ceil(dt.getUTCDate() / 7)}`;
+  if (fmt === 'H') return String(dt.getUTCHours());
+  if (fmt === 'u') return String(dt.getUTCDay() || 7);
   if (fmt === 'dd.MM.yyyy HH:mm') return `${d}.${m}.${y} 00:00`;
   return `${d}.${m}.${y}`;
 }
@@ -328,4 +330,160 @@ test('tarihçe toplulaştırması akışları korur ve son değerleri tutar', ()
   const first = out[0];
   assert.ok(first.netCashFlow > 0);
   assert.ok(first.organicReturn > 0);
+});
+
+const snapshotBase = {
+  isFirstRecordToday: false,
+  isWeekend: false,
+  todayCount: 3,
+  extrasToday: 0,
+  bucketCovered: false,
+  elapsedMinutes: 60,
+  total: 100000,
+  prevTotal: 100000,
+  fund: 50000,
+  prevFund: 50000
+};
+
+function snapshotDecision(overrides) {
+  return context.shouldWriteHistorySnapshot_({ ...snapshotBase, ...overrides });
+}
+
+test('snapshot: günün ilk kaydı her zaman yazılır', () => {
+  assert.equal(snapshotDecision({ isFirstRecordToday: true, isWeekend: true, elapsedMinutes: 1 }), true);
+});
+
+test('snapshot: hafta sonu ilk kayıttan sonra yazılmaz', () => {
+  assert.equal(snapshotDecision({ isWeekend: true, elapsedMinutes: 180 }), false);
+});
+
+test('snapshot: yeni 2 saatlik dilimde 60 dakika dolmadan yazılmaz', () => {
+  assert.equal(snapshotDecision({ elapsedMinutes: 59.9 }), false);
+  assert.equal(snapshotDecision({ elapsedMinutes: 60 }), true);
+});
+
+test('snapshot: dilim doluysa eşik altı değişim yazılmaz', () => {
+  assert.equal(snapshotDecision({
+    bucketCovered: true,
+    elapsedMinutes: 61,
+    total: 100200,
+    prevTotal: 100000
+  }), false);
+});
+
+test('snapshot: toplam portföydeki anlamlı değişim ek kayıt yazar', () => {
+  assert.equal(snapshotDecision({
+    bucketCovered: true,
+    elapsedMinutes: 61,
+    total: 100300,
+    prevTotal: 100000
+  }), true);
+});
+
+test('snapshot: fondaki anlamlı değişim ek kayıt yazar', () => {
+  assert.equal(snapshotDecision({
+    bucketCovered: true,
+    elapsedMinutes: 61,
+    fund: 50200,
+    prevFund: 50000
+  }), true);
+});
+
+test('snapshot: büyük portföyde yüzde eşiği uygulanır', () => {
+  assert.equal(snapshotDecision({
+    bucketCovered: true,
+    elapsedMinutes: 61,
+    total: 1002000,
+    prevTotal: 1000000
+  }), false);
+  assert.equal(snapshotDecision({
+    bucketCovered: true,
+    elapsedMinutes: 61,
+    total: 1003000,
+    prevTotal: 1000000
+  }), true);
+});
+
+test('snapshot: dört ek kayıttan sonra yazılmaz', () => {
+  assert.equal(snapshotDecision({
+    bucketCovered: true,
+    extrasToday: 4,
+    elapsedMinutes: 120,
+    total: 200000
+  }), false);
+});
+
+test('snapshot: günlük 12 kayıt sınırı uygulanır', () => {
+  assert.equal(snapshotDecision({
+    todayCount: 12,
+    bucketCovered: false,
+    elapsedMinutes: 120
+  }), false);
+});
+
+test('snapshot: son satır analizi kayıt ve dilimleri doğru sayar', () => {
+  const rows = [
+    [new Date(Date.UTC(2026, 11, 8, 22, 0)), 1, '', 0, 0],
+    [new Date(Date.UTC(2026, 11, 9, 8, 0)), 1, '', 0, 0],
+    [new Date(Date.UTC(2026, 11, 9, 9, 0)), 1, '', 0, 0],
+    [new Date(Date.UTC(2026, 11, 9, 10, 5)), 1, '', 0, 0],
+    [new Date(Date.UTC(2026, 11, 9, 12, 0)), 1, '', 0, 0]
+  ];
+  const stats = context.analyzeHistoryTail_(rows, 'Europe/Istanbul', '2026-12-09');
+  assert.equal(stats.count, 4);
+  assert.equal(stats.extras, 1);
+  assert.equal(stats.coveredBuckets[0], true);
+  assert.equal(stats.coveredBuckets[1], true);
+  assert.equal(stats.coveredBuckets[2], true);
+  assert.equal(stats.coveredBuckets[3], undefined);
+});
+
+test('snapshot: boş veya geçersiz geçmiş sıfır analiz döner', () => {
+  const empty = context.analyzeHistoryTail_([], 'Europe/Istanbul', '2026-12-09');
+  assert.equal(empty.count, 0);
+  assert.equal(empty.extras, 0);
+  assert.equal(Object.keys(empty.coveredBuckets).length, 0);
+
+  const invalid = context.analyzeHistoryTail_([['bozuk', 1]], 'Europe/Istanbul', '2026-12-09');
+  assert.equal(invalid.count, 0);
+  assert.equal(invalid.extras, 0);
+  assert.equal(Object.keys(invalid.coveredBuckets).length, 0);
+});
+
+test('snapshot: tam gün simülasyonu sakin günde 8, hareketli günde 12 kayıt üretir', () => {
+  const tz = 'Europe/Istanbul';
+  const dayStart = Date.UTC(2026, 11, 9, 0, 0, 0);
+
+  function simulateDay(volatile) {
+    const rows = [];
+    for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
+      const dt = new Date(dayStart + minutes * 60000);
+      const hour = dt.getUTCHours();
+      if (hour < 8) continue;
+
+      const stats = context.analyzeHistoryTail_(rows, tz, '2026-12-09');
+      const prev = rows.length ? rows[rows.length - 1] : null;
+      const total = 100000 + (volatile ? minutes * 100 : 0);
+      const bucket = Math.floor((hour - 8) / 2);
+
+      const write = context.shouldWriteHistorySnapshot_({
+        isFirstRecordToday: stats.count === 0,
+        isWeekend: false,
+        todayCount: stats.count,
+        extrasToday: stats.extras,
+        bucketCovered: !!stats.coveredBuckets[bucket],
+        elapsedMinutes: prev ? (dt - prev[0]) / 60000 : Infinity,
+        total: total,
+        prevTotal: prev ? prev[1] : 0,
+        fund: 50000,
+        prevFund: 50000
+      });
+
+      if (write) rows.push([dt, total, '', 0, 50000]);
+    }
+    return rows.length;
+  }
+
+  assert.equal(simulateDay(false), 8);
+  assert.equal(simulateDay(true), 12);
 });
