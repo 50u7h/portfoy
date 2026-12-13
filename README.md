@@ -44,5 +44,3 @@ npm run preview     # dist/ önizleme (http://localhost:4173)
 ### 3. GitHub Pages Yayınlama
 
 Depo ayarlarından **Settings → Pages → Source: GitHub Actions** seçtiğinizde `main` dalına her push'ta `.github/workflows/deploy.yml` otomatik olarak testleri çalıştırır, `dist/` çıktısını üretir ve yayınlar. (İsteğe bağlı olarak `npm run build` sonrası `dist/` içeriğini de manuel yükleyebilirsiniz.)
-
-> **Güvenlik Notu:** Depoyu GitHub'da herkese açık (`public`) tutuyorsanız kişisel verilerinizi içeren `portfolio.xlsx` dosyasını commit etmeyin (`.gitignore` veya yerel yedekte tutun).
