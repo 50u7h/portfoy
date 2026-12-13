@@ -487,3 +487,80 @@ test('snapshot: tam gün simülasyonu sakin günde 8, hareketli günde 12 kayıt
   assert.equal(simulateDay(false), 8);
   assert.equal(simulateDay(true), 12);
 });
+
+test('findLastTxDataRow_ H kolonundaki boş formülleri yok sayar', () => {
+  const header = ['Tarih', 'Sınıf', 'Kod', 'Ad', 'Tür', 'Miktar', 'Birim', 'Toplam', 'Kurum', 'Not'];
+  const rows = [
+    header.slice(),
+    ['2026-12-03', 'Fon', 'KPI', 'Test Fon', 'Alış', 100, 1.5, 150, 'İş Bankası', '']
+  ];
+  for (let i = 0; i < 10; i++) {
+    rows.push(['', '', '', '', '', '', '', '', '', '']);
+    rows[rows.length - 1][7] = '""';
+  }
+  const sheet = createFakeSheet(rows);
+  assert.equal(sheet.getLastRow(), 12);
+  assert.equal(context.findLastTxDataRow_(sheet), 2);
+});
+
+test('maliyet ve saklama analizi tarihe göre sıralar ve çoklu kurumu bölüştürür', () => {
+  const rows = [
+    ['Tarih', 'Sınıf', 'Kod', 'Ad', 'Tür', 'Miktar', 'Birim', 'Toplam', 'Kurum', 'Not', 'ID', 'Oluşturulma', 'Silinme'],
+    // Sonraki tarihli satış önce yazılmış olsun
+    ['2026-02-01', 'Döviz', 'USD', 'Dolar', 'Satış', 50, 52, 2600, 'İş Bankası', '', 'id-2', '', ''],
+    // Önceki tarihli alış sonradan eklenmiş olsun
+    ['2026-01-01', 'Döviz', 'USD', 'Dolar', 'Alış', 100, 50, 5000, 'İş Bankası', '', 'id-1', '', ''],
+    // İkinci kurumda aynı varlıktan alış
+    ['2026-02-05', 'Döviz', 'USD', 'Dolar', 'Alış', 150, 54, 8100, 'Midas', '', 'id-3', '', '']
+  ];
+  const audit = { id: 11, created: 12, deleted: 13 };
+  const meta = context.analyzeTransactionsMeta(rows, audit);
+  assert.equal(meta.holdingsByKey['döviz||USD'], 200);
+  assert.equal(meta.custodyQtyByClassCode['döviz||USD']['İş Bankası'], 50);
+  assert.equal(meta.custodyQtyByClassCode['döviz||USD']['Midas'], 150);
+
+  const breakdown = context.buildCustodyBreakdown_(meta.custodyQtyByClassCode['döviz||USD'], 200, 10000, 'İş Bankası');
+  assert.equal(breakdown.length, 2);
+  assert.equal(breakdown[0].institution, 'Midas');
+  assert.equal(breakdown[0].value, 7500);
+  assert.equal(breakdown[1].institution, 'İş Bankası');
+  assert.equal(breakdown[1].value, 2500);
+});
+
+test('işlem güncelleme ve ID bazlı silme doğru satırı hedefler', () => {
+  const header = ['Tarih', 'Sınıf', 'Kod', 'Ad', 'Tür', 'Miktar', 'Birim', 'Toplam', 'Kurum', 'Not'];
+  const txSheet = createFakeSheet([header.slice()]);
+  const ss = createFakeSpreadsheet({ 'İşlemler': txSheet });
+
+  context.SpreadsheetApp = {
+    getActiveSpreadsheet: () => ss,
+    flush: () => {}
+  };
+  context.LockService = {
+    getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
+  };
+  context.getPortfolioData = () => ({ totalValue: 1, transactions: [] });
+
+  context.addTransaction({
+    date: '2026-12-09', assetClass: 'Fon', code: 'KPI', name: 'Test Fonu',
+    type: 'Alış', qty: 100, unitPrice: 1.5, institution: 'İş Bankası', notes: 'ilk'
+  }, 'tx-aaa');
+  context.addTransaction({
+    date: '2026-12-10', assetClass: 'Fon', code: 'AIS', name: 'İkinci Fon',
+    type: 'Alış', qty: 200, unitPrice: 2.0, institution: 'Garanti', notes: 'ikinci'
+  }, 'tx-bbb');
+
+  context.updateTransaction(0, 'tx-aaa', {
+    date: '2026-12-09', assetClass: 'Fon', code: 'KPI', name: 'Test Fonu',
+    type: 'Alış', qty: 150, unitPrice: 1.6, institution: 'İş Bankası', notes: 'güncel'
+  });
+  assert.equal(txSheet.getRange(2, 6, 1, 1).getValues()[0][0], 150);
+  assert.equal(txSheet.getRange(2, 10, 1, 1).getDisplayValues()[0][0], 'güncel');
+
+  // Yanlış rowNum (999) verilse bile ID ile doğru satır (3) silinir
+  context.deleteTransaction(999, 'tx-bbb');
+  const cols = context.ensureTransactionAuditColumns(txSheet);
+  assert.equal(txSheet.getRange(2, cols.deleted, 1, 1).getDisplayValues()[0][0], '');
+  assert.ok(txSheet.getRange(3, cols.deleted, 1, 1).getValues()[0][0] instanceof Date);
+});
+

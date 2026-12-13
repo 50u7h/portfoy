@@ -1,16 +1,16 @@
 /**
- * Portföy Takip Sistemi - Google Apps Script Backend (v2.3.2)
+ * Portföy Takip Sistemi - Google Apps Script Backend (v2.4.1)
  *
- * Güvenlik ve veri bütünlüğü iyileştirmeleri (v2.3):
- * 1. Token yalnızca ScriptProperties ('PF_API_TOKEN') üzerinden, sabit zamanlı karşılaştırmayla doğrulanır.
- * 2. Yazma işlemleri yalnızca POST gövdesiyle kabul edilir; GET üzerinden yazma reddedilir.
+ * Güvenlik ve veri bütünlüğü özellikleri:
+ * 1. Token yalnızca ScriptProperties ('PF_API_TOKEN') üzerinden, sabit zamanlı SHA-256 karşılaştırmayla doğrulanır.
+ * 2. Yazma işlemleri yalnızca POST gövdesiyle kabul edilir; GET istekleri reddedilir.
  * 3. İşlem kayıtları doğrulanır, formül enjeksiyonuna karşı temizlenir, istemci kimliğiyle tekilleştirilir.
- * 4. İşlem satırları yumuşak silinir (audit kolonları) ve işlem günlüğü tutulur.
- * 5. Piyasa verilerindeki formüller asla statik değerle ezilmez; bozuk formüller yalnızca raporlanır.
- * 6. Nakit akışı, işlemin kayıt zamanı (createdAt) üzerinden hesaplanır; aynı gün girilen işlemler kaçmaz.
- * 7. Tarihçe, 400 satırla sınırlanmaz; eski kayıtlar günlük olarak toplanarak 1Y/ALL grafikleri korunur.
- * 8. Tarihçe günde 8-12 kayıtla sınırlanır: 2 saatlik dilimlerde en az bir kayıt,
- *    anlamlı değişimde en fazla 4 ek kayıt; hafta sonu günde 1, gece 0.
+ * 4. Silme ve güncelleme işlemleri benzersiz İşlem ID (UUID) üzerinden yapılır; silme yumuşaktır ve İşlem Günlüğü tutulur.
+ * 5. İşlemler sayfasında gerçek son veri satırı A:E kolonlarına göre bulunur (H kolonundaki boş formüller atlanır).
+ * 6. Maliyet ve saklama dağılımı tarihe göre sıralanıp (Varlık + Kurum) bazında hesaplanır.
+ * 7. Tarihçe C kolonunda o anki USD/TRY kuru saklanır; böylece USD bazlı geçmiş grafikler doğrudur.
+ * 8. Piyasa verilerindeki formüller asla statik değerle ezilmez; eksik fon/kur için canlı yedek çekim yapılır.
+ * 9. Tablo formülleri ve satır/sütun koordinatları Türkiye yerel ayarına (;) ve mevcut sayfa düzenine dinamik uyumludur.
  */
 
 const SHEET_NAMES = {
@@ -130,6 +130,7 @@ function endOfDay_(date) {
 }
 
 function readHistoryPoints_(histSheet) {
+  if (!histSheet) return [];
   var histLast = histSheet.getLastRow();
   if (histLast < 2) return [];
 
@@ -148,9 +149,11 @@ function readHistoryPoints_(histSheet) {
       try { fundsObj = JSON.parse(String(r[9])); } catch (err) { fundsObj = null; }
     }
 
+    var usdRate = Number(r[2]) || 0;
     points.push({
       dt: dt,
       total: total,
+      usdRate: usdRate,
       gold: Number(r[3]) || 0,
       funds: Number(r[4]) || 0,
       fx: Number(r[5]) || 0,
@@ -184,6 +187,7 @@ function aggregateHistoryPoints_(points) {
         agg = {
           dt: p.dt,
           total: p.total,
+          usdRate: p.usdRate || 0,
           gold: p.gold,
           funds: p.funds,
           fx: p.fx,
@@ -202,6 +206,7 @@ function aggregateHistoryPoints_(points) {
       // Gün/hafta sonundaki gerçek portföy değerleri korunur.
       agg.dt = p.dt;
       agg.total = p.total;
+      if (p.usdRate > 0) agg.usdRate = p.usdRate;
       agg.gold = p.gold;
       agg.funds = p.funds;
       agg.fx = p.fx;
@@ -353,6 +358,65 @@ function ensureTransactionAuditColumns(sheet) {
   return { id: start, created: start + 1, deleted: start + 2 };
 }
 
+/**
+ * İşlemler sayfasında A:E kolonlarına bakarak gerçek son dolu veri satırını bulur.
+ * H kolonundaki önceden doldurulmuş boş formüller nedeniyle getLastRow()'un 100 dönmesini önler.
+ */
+function findLastTxDataRow_(sheet) {
+  if (!sheet) return 1;
+  var last = sheet.getLastRow();
+  if (last < 2) return last;
+  var vals = sheet.getRange(1, 1, last, 5).getValues();
+  for (var i = vals.length - 1; i >= 1; i--) {
+    var row = vals[i];
+    if (String(row[0] || '').trim() || String(row[1] || '').trim() || String(row[2] || '').trim() || String(row[3] || '').trim() || String(row[4] || '').trim()) {
+      return i + 1;
+    }
+  }
+  return 1;
+}
+
+/**
+ * İşlem ID'si eksik olan mevcut aktif satırlara kalıcı UUID atar.
+ */
+function backfillTransactionIds_(sheet, auditCols, lastDataRow) {
+  if (!sheet || !auditCols || lastDataRow < 2) return;
+  try {
+    var count = lastDataRow - 1;
+    var coreVals = sheet.getRange(2, 1, count, 5).getValues();
+    var idRange = sheet.getRange(2, auditCols.id, count, 1);
+    var idVals = idRange.getDisplayValues();
+    var changed = false;
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var hasCore = String(coreVals[i][1] || '').trim() || String(coreVals[i][2] || '').trim() || String(coreVals[i][3] || '').trim();
+      var curId = String(idVals[i][0] || '').trim();
+      if (hasCore && !curId) {
+        curId = Utilities.getUuid();
+        changed = true;
+      }
+      out.push([curId]);
+    }
+    if (changed) {
+      idRange.setValues(out);
+    }
+  } catch (e) {}
+}
+
+function findTransactionRowById_(sheet, auditCols, txId) {
+  var id = textValue_(txId, 80);
+  if (!id || !sheet || !auditCols) return 0;
+  var lastRow = findLastTxDataRow_(sheet);
+  if (lastRow < 2) return 0;
+  var ids = sheet.getRange(2, auditCols.id, lastRow - 1, 1).getDisplayValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || '').trim() === id) {
+      return i + 2;
+    }
+  }
+  return 0;
+}
+
 function appendAuditLog_(action, detail) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -378,13 +442,11 @@ function appendAuditLog_(action, detail) {
 
 /**
  * Kurulum yardımcısı: Apps Script editöründen tek tıkla çalıştırılarak token'ı ScriptProperties'e kaydeder.
- * Kullanım: Kendi token'ınızı tırnak içine yazıp bu fonksiyonu bir kez çalıştırın, ardından anahtarı koddan silebilirsiniz.
  */
 function setupScriptProperties() {
   var props = PropertiesService.getScriptProperties();
   var existing = props.getProperty('PF_API_TOKEN');
   if (!existing) {
-    // İlk kurulumda kendi token'ınızı aşağıya yazıp Çalıştır'a basın:
     var initialToken = 'BURAYA_KENDI_API_TOKENINIZI_YAZIN';
     if (initialToken && initialToken !== 'BURAYA_KENDI_API_TOKENINIZI_YAZIN') {
       props.setProperty('PF_API_TOKEN', initialToken.trim());
@@ -412,6 +474,77 @@ function normalizeCustodyName(assetClass, code, rawInstitution) {
     return (c === 'USD' || c === 'EUR') ? 'İş Bankası' : 'Fiziki/Diğer';
   }
   return 'Fiziki/Diğer';
+}
+
+function normalizeAssetClassKey_(rawClass) {
+  var cls = String(rawClass || '').trim().toLowerCase();
+  if (cls === 'fon') return 'fon';
+  if (cls === 'altın' || cls === 'altin') return 'altın';
+  if (cls === 'döviz' || cls === 'doviz') return 'döviz';
+  if (cls === 'nakit tl' || cls === 'nakit') return 'nakit tl';
+  return cls;
+}
+
+/**
+ * Sütun numarasını (1 -> A, 13 -> M) harfe çevirir.
+ */
+function colToLetter_(col) {
+  var letter = '';
+  while (col > 0) {
+    var temp = (col - 1) % 26;
+    letter = String.fromCharCode(temp + 65) + letter;
+    col = (col - temp - 1) / 26;
+  }
+  return letter;
+}
+
+/**
+ * Yatırım Fonları sayfasında veri başlangıç satırını dinamik bulur ('Fon Kodu' başlığının bir altı).
+ */
+function findFundsStartRow_(fundsSheet) {
+  if (!fundsSheet) return 4;
+  var lastRow = Math.min(fundsSheet.getLastRow(), 15);
+  if (lastRow < 1) return 4;
+  var colA = fundsSheet.getRange(1, 1, lastRow, 1).getDisplayValues();
+  for (var i = 0; i < colA.length; i++) {
+    if (String(colA[i][0] || '').trim().toLowerCase() === 'fon kodu') {
+      return i + 2;
+    }
+  }
+  return 4;
+}
+
+/**
+ * Dashboard üzerindeki Varlık Sınıfı ve Kurum Saklama Dağılımı tablolarının koordinatlarını dinamik bulur.
+ */
+function parseDashboardLayout_(dashVals) {
+  var layout = {
+    totalRow: 5,
+    totalCol: 2,
+    assetHeaderRow: -1,
+    assetNameCol: 1,
+    assetValCol: 2,
+    custodyHeaderRow: -1,
+    custodyNameCol: 1,
+    custodyValCol: 2
+  };
+  if (!dashVals || !dashVals.length) return layout;
+
+  for (var r = 0; r < dashVals.length; r++) {
+    for (var c = 0; c < Math.min(dashVals[r].length, 5); c++) {
+      var cell = String(dashVals[r][c] || '').trim().toLowerCase();
+      if (cell === 'varlık sınıfı') {
+        layout.assetHeaderRow = r;
+        layout.assetNameCol = c;
+        layout.assetValCol = c + 1;
+      } else if (cell === 'kurum / platform') {
+        layout.custodyHeaderRow = r;
+        layout.custodyNameCol = c;
+        layout.custodyValCol = c + 1;
+      }
+    }
+  }
+  return layout;
 }
 
 /**
@@ -445,7 +578,6 @@ function parseMarketSheetData(marketSheet) {
       ['USD', 'EUR', 'GBP'].forEach(function(curKey) {
         if (found.cells[curKey]) return;
         if (codePatterns[curKey].indexOf(cellText) !== -1) {
-          // Aynı satırda sağdaki ilk sayısal/kur değerini bul
           for (var sc = c + 1; sc < values[r].length; sc++) {
             var rawVal = values[r][sc];
             var numVal = Number(rawVal);
@@ -468,7 +600,6 @@ function parseMarketSheetData(marketSheet) {
     }
   }
 
-  // Geriye dönük uyumluluk: Dinamik bulunamazsa D12/D13/D14 fallback kontrolü
   if (!found.cells.USD && lastRow >= 12 && lastCol >= 4) {
     var d12 = Number(values[11][3]);
     found.cells.USD = { row: 12, col: 4, val: d12 > 10 ? d12 : 0, formula: formulas[11][3] || '' };
@@ -489,11 +620,11 @@ function parseMarketSheetData(marketSheet) {
 }
 
 /**
- * Canlı kurları önbellekli olarak çeker ve gerekirse Piyasa Verileri sayfasını dinamik hücre koordinatlarıyla günceller.
+ * Canlı kurları önbellekli olarak çeker; tüm döviz kodları için TRY karşılığını da döner.
  */
 function getLiveRatesWithFallback(ss, forceSheetUpdate, preParsedMarket) {
   var cache = CacheService.getScriptCache();
-  var cachedJson = cache.get('live_fx_rates_v2');
+  var cachedJson = cache.get('live_fx_rates_v3');
   var rates = null;
 
   if (cachedJson) {
@@ -510,15 +641,21 @@ function getLiveRatesWithFallback(ss, forceSheetUpdate, preParsedMarket) {
         var json = JSON.parse(resp.getContentText());
         if (json && json.rates && Number(json.rates.TRY) > 20) {
           var usdTry = Number(json.rates.TRY);
-          var eurTry = json.rates.EUR ? (usdTry / Number(json.rates.EUR)) : null;
-          var gbpTry = json.rates.GBP ? (usdTry / Number(json.rates.GBP)) : null;
+          var byCode = { TRY: 1, USD: usdTry };
+          Object.keys(json.rates).forEach(function(cur) {
+            var r = Number(json.rates[cur]);
+            if (r > 0 && cur !== 'TRY') {
+              byCode[cur] = usdTry / r;
+            }
+          });
           rates = {
             usd: usdTry,
-            eur: eurTry,
-            gbp: gbpTry,
+            eur: byCode.EUR || null,
+            gbp: byCode.GBP || null,
+            byCode: byCode,
             ts: Date.now()
           };
-          cache.put('live_fx_rates_v2', JSON.stringify(rates), 300); // 5 dk önbellek
+          cache.put('live_fx_rates_v3', JSON.stringify(rates), 300); // 5 dk önbellek
         }
       }
     } catch (e) {
@@ -537,7 +674,7 @@ function getLiveRatesWithFallback(ss, forceSheetUpdate, preParsedMarket) {
           var cellMeta = mInfo.cells[curKey];
           var rateVal = rates[curKey.toLowerCase()];
           if (cellMeta && rateVal) {
-            // Formül varsa asla statik değerle ezme. Bozuksa frontend canlı kur ile devam eder.
+            // Formül varsa asla statik değerle ezme.
             if (cellMeta.formula) return;
             var current = Number(cellMeta.val) || 0;
             if (!current || Math.abs(current - rateVal) > 0.01) {
@@ -555,6 +692,59 @@ function getLiveRatesWithFallback(ss, forceSheetUpdate, preParsedMarket) {
   }
 
   return rates;
+}
+
+/**
+ * Eksik veya yeni eklenen TEFAS fonu için önbellekli fiyat çekimi.
+ */
+function fetchTefasFundPrice_(fundCode) {
+  var code = String(fundCode || '').trim().toUpperCase();
+  if (!code || !/^[A-Z0-9]{2,6}$/.test(code)) return 0;
+
+  try {
+    var cache = CacheService.getScriptCache();
+    var cacheKey = 'tefas_px_' + code;
+    var cached = cache.get(cacheKey);
+    if (cached !== null) return Number(cached) || 0;
+
+    var now = new Date();
+    var weekAgo = new Date(now.getTime() - 7 * 86400000);
+    var fmt = function(d) { return Utilities.formatDate(d, TZ, 'dd.MM.yyyy'); };
+
+    var resp = UrlFetchApp.fetch('https://www.tefas.gov.tr/api/DB/BindHistoryInfo', {
+      method: 'post',
+      payload: {
+        fontip: 'YAT',
+        sfontur: '',
+        fonkod: code,
+        fongrup: '',
+        bastarih: fmt(weekAgo),
+        bittarih: fmt(now),
+        fonturkod: '',
+        fonunvantip: '',
+        kurucukod: ''
+      },
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'Referer': 'https://www.tefas.gov.tr/TarihselVeriler.aspx'
+      },
+      muteHttpExceptions: true
+    });
+
+    if (resp.getResponseCode() === 200) {
+      var parsed = JSON.parse(resp.getContentText());
+      var list = parsed && Array.isArray(parsed.data) ? parsed.data : [];
+      if (list.length > 0) {
+        var latest = list[0];
+        var px = Number(latest.FIYAT) || 0;
+        if (px > 0) {
+          cache.put(cacheKey, String(px), 900); // 15 dk önbellek
+          return px;
+        }
+      }
+    }
+  } catch (e) {}
+  return 0;
 }
 
 /**
@@ -588,9 +778,6 @@ function readDynamicSection(sheet, startRow, numCols, stopKeywords) {
   return result;
 }
 
-/**
- * Bellek içi matristen bölüm başlangıç satırını (0-indexed) bulur.
- */
 function findSectionStartIndexInMatrix(matrix, headerKeyword, defaultZeroIdx) {
   var maxSearch = Math.min(matrix.length, 60);
   var target = String(headerKeyword || '').toLowerCase();
@@ -599,7 +786,8 @@ function findSectionStartIndexInMatrix(matrix, headerKeyword, defaultZeroIdx) {
     if (val === target || val.indexOf(target) === 0) {
       for (var j = i + 1; j < Math.min(i + 4, matrix.length); j++) {
         var subVal = String(matrix[j][0] || '').trim();
-        if (subVal && subVal.toLowerCase() !== 'kod' && subVal.toLowerCase() !== 'kurum' && subVal.toLowerCase() !== 'varlık') {
+        var subLow = subVal.toLowerCase();
+        if (subVal && subLow !== 'kod' && subLow !== 'döviz kodu' && subLow !== 'varlık kodu' && subLow !== 'kurum' && subLow !== 'kurum / platform' && subLow !== 'varlık') {
           return j;
         }
       }
@@ -633,9 +821,6 @@ function readDynamicSectionFromMatrix(matrix, startIdx, stopKeywords) {
   return result;
 }
 
-/**
- * Arka arkaya veri hatası oluşursa e-posta ile tek seferlik uyarı gönderir.
- */
 function trackHealthAndAlert(isHealthy, reason) {
   var props = PropertiesService.getScriptProperties();
   if (isHealthy) {
@@ -667,19 +852,6 @@ function trackHealthAndAlert(isHealthy, reason) {
   }
 }
 
-/*
- * Tarihçe kayıt sıklığı politikası (günde 8-12 kayıt):
- * - Hafta içi 08:00-23:59 arası 2 saatlik dilimlerin her birinde en az bir kayıt.
- * - Aynı dilimde anlamlı hareket varsa ve son kayıttan en az 60 dk geçtiyse
- *   günde en fazla 4 ek kayıt.
- * - Günün ilk kaydı her zaman; hafta sonu yalnızca ilk kayıt.
- * - 00:00-07:59 arasında kayıt yok.
- */
-
-/**
- * Son Tarihçe satırlarını analiz eder: bugünkü kayıt sayısı, dolu 2 saatlik
- * dilimler ve kullanılan ek kayıt hakkı. Test edilebilir saf fonksiyondur.
- */
 function analyzeHistoryTail_(rows, tz, todayStr) {
   var stats = { count: 0, coveredBuckets: {}, extras: 0 };
   if (!rows || !rows.length) return stats;
@@ -700,19 +872,13 @@ function analyzeHistoryTail_(rows, tz, todayStr) {
   return stats;
 }
 
-/**
- * Snapshot yazılıp yazılmayacağına karar verir. Test edilebilir saf fonksiyondur.
- */
 function shouldWriteHistorySnapshot_(ctx) {
   if (ctx.isFirstRecordToday) return true;
   if (ctx.isWeekend) return false;
   if (ctx.todayCount >= HISTORY_DAILY_CAP) return false;
   if (ctx.elapsedMinutes < HISTORY_MIN_GAP_MINUTES) return false;
 
-  // İçinde henüz kayıt olmayan 2 saatlik dilim: değişim olmasa da yaz.
   if (!ctx.bucketCovered) return true;
-
-  // Dilim doluysa yalnızca anlamlı değişimde ve ek kayıt hakkı varsa yaz.
   if (ctx.extrasToday >= HISTORY_MAX_EXTRA_SNAPSHOTS) return false;
 
   var prevTotal = Math.abs(Number(ctx.prevTotal) || 0);
@@ -739,20 +905,32 @@ function portfolioHistory() {
     if (hour < 8) return;
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    getLiveRatesWithFallback(ss, true, null);
+    var marketSheet = ss.getSheetByName(SHEET_NAMES.MARKET);
+    var marketInfo = parseMarketSheetData(marketSheet);
+    var liveRates = getLiveRatesWithFallback(ss, true, marketInfo);
+    var usdRateSnapshot = (marketInfo.usd > 20) ? marketInfo.usd : (liveRates && liveRates.usd ? liveRates.usd : 0);
 
     var dash = ss.getSheetByName(SHEET_NAMES.DASHBOARD);
     var fundsSheet = ss.getSheetByName(SHEET_NAMES.FUNDS);
     var hist = ss.getSheetByName(SHEET_NAMES.HISTORY);
     var txSheet = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
 
+    // Tarihçe C1 başlığı boşsa USD/TRY olarak etiketle
+    if (hist && hist.getLastRow() >= 1) {
+      var c1 = String(hist.getRange(1, 3).getDisplayValue() || '').trim();
+      if (!c1) hist.getRange(1, 3).setValue('USD/TRY');
+    }
+
     var dashVals = dash.getDataRange().getValues();
+    var dashLayout = parseDashboardLayout_(dashVals);
     var fon = 0, altin = 0, doviz = 0, tl = 0;
 
-    for (var r = 9; r <= Math.min(15, dashVals.length - 1); r++) {
-      var name = String(dashVals[r][1] || '').trim().toLowerCase();
-      var val = Number(dashVals[r][2]) || 0;
-      if (!name || name === 'toplam') continue;
+    var assetStartRow = dashLayout.assetHeaderRow >= 0 ? dashLayout.assetHeaderRow + 1 : 9;
+    var assetEndRow = Math.min(assetStartRow + 8, dashVals.length - 1);
+    for (var r = assetStartRow; r <= assetEndRow; r++) {
+      var name = String(dashVals[r][dashLayout.assetNameCol] || '').trim().toLowerCase();
+      var val = Number(dashVals[r][dashLayout.assetValCol]) || 0;
+      if (!name || name === 'toplam') break;
 
       if (name.indexOf('fon') !== -1) fon += val;
       else if (name.indexOf('altın') !== -1 || name.indexOf('altin') !== -1) altin += val;
@@ -803,18 +981,21 @@ function portfolioHistory() {
       return;
     }
 
-    var fundRows = readDynamicSection(fundsSheet, 4, 11, ['TOPLAM', 'TOPLAM FON']);
+    var fundStartRow = findFundsStartRow_(fundsSheet);
+    var fundRows = readDynamicSection(fundsSheet, fundStartRow, 11, ['TOPLAM', 'TOPLAM FON']);
     var fundSnap = {};
     fundRows.forEach(function(row) {
       var code = String(row[0] || '').trim().toUpperCase();
-      var val = Number(row[6]) || 0;
+      var lots = Number(row[2]) || 0;
+      var price = Number(row[5]) || 0;
+      var val = Number(row[6]) || (lots * price);
       if (code && val > 0) {
         fundSnap[code] = Math.round(val * 100) / 100;
       }
     });
 
     var netCashFlow = 0;
-    var txLastRow = txSheet.getLastRow();
+    var txLastRow = findLastTxDataRow_(txSheet);
     if (txLastRow > 1 && prevDate) {
       var auditCols = ensureTransactionAuditColumns(txSheet);
       var readCols = Math.max(TX_BASE_COLS, auditCols.id, auditCols.created, auditCols.deleted);
@@ -828,8 +1009,6 @@ function portfolioHistory() {
         if (!amount) return;
 
         var valueDate = parseSheetDate_(row[0]);
-        // Kayıt zamanı varsa onu kullan: aynı gün snapshot sonrası girilen işlem kaçmaz.
-        // Eski kayıtlarda createdAt yoksa değer tarihini gün sonu kabul et.
         var recordedAt = parseSheetDate_(row[auditCols.created - 1]);
         var eventAt = recordedAt || (valueDate ? endOfDay_(valueDate) : null);
         if (!eventAt) return;
@@ -845,7 +1024,7 @@ function portfolioHistory() {
     hist.appendRow([
       date,
       toplam,
-      '',
+      usdRateSnapshot > 0 ? Math.round(usdRateSnapshot * 10000) / 10000 : '',
       altin,
       fon,
       doviz,
@@ -895,10 +1074,24 @@ function handleRequest(postBody) {
       return jsonOk(addTransaction(tx, clientId));
     }
 
+    if (action === 'update') {
+      var rawUpd = postBody && postBody.payload;
+      var updTx = rawUpd;
+      if (typeof rawUpd === 'string') {
+        try { updTx = JSON.parse(rawUpd); } catch (parseErr2) { updTx = null; }
+      }
+      if (!updTx) return jsonError('MISSING_PAYLOAD', 'Güncellenecek işlem verisi eksik.');
+      var updId = textValue_(postBody.id || updTx.id, 80);
+      var updRowNum = Number(postBody.rowNum || updTx.rowNum || 0);
+      if (!updId && !updRowNum) return jsonError('MISSING_ROW_NUM', 'Güncellenecek kayıt belirtilmedi.');
+      return jsonOk(updateTransaction(updRowNum, updId, updTx));
+    }
+
     if (action === 'delete') {
+      var delId = textValue_(postBody.id, 80);
       var rowNum = postBody && postBody.rowNum;
-      if (!rowNum) return jsonError('MISSING_ROW_NUM', 'Silinecek satır belirtilmedi.');
-      return jsonOk(deleteTransaction(Number(rowNum)));
+      if (!delId && !rowNum) return jsonError('MISSING_ROW_NUM', 'Silinecek satır belirtilmedi.');
+      return jsonOk(deleteTransaction(Number(rowNum || 0), delId));
     }
 
     return jsonError('UNKNOWN_ACTION', 'Bilinmeyen işlem: ' + action);
@@ -932,47 +1125,154 @@ function doPost(e) {
 }
 
 /**
- * İşlemler sayfasından ağırlıklı ortalama maliyet ve son bilinen saklama kurumunu çıkarır.
+ * İşlemler sayfasını tarihe göre sıralayarak:
+ * - Ağırlıklı ortalama maliyeti (Döviz, Altın, Fon)
+ * - (Sınıf + Kod + Kurum) bazlı net miktarları ve saklama dağılımını
+ * - Son bilinen varlık adını/birim fiyatını çıkarır.
  */
 function analyzeTransactionsMeta(txValues, auditCols) {
   var costMap = {};
+  var costByClassCode = {};
+  var costByClassCodeInst = {};
+  var holdingsByKey = {};
+  var custodyQtyByClassCode = {};
   var custodyByCode = {};
-  if (!txValues || txValues.length < 2) return { costMap: costMap, custodyByCode: custodyByCode };
+  var assetMetaByClassCode = {};
+  var cashByInst = {};
 
+  if (!txValues || txValues.length < 2) {
+    return {
+      costMap: costMap,
+      costByClassCode: costByClassCode,
+      costByClassCodeInst: costByClassCodeInst,
+      holdingsByKey: holdingsByKey,
+      custodyQtyByClassCode: custodyQtyByClassCode,
+      custodyByCode: custodyByCode,
+      assetMetaByClassCode: assetMetaByClassCode,
+      cashByInst: cashByInst
+    };
+  }
+
+  var activeRows = [];
   for (var i = 1; i < txValues.length; i++) {
     var r = txValues[i];
+    if (!r || (!r[1] && !r[2] && !r[3])) continue;
     if (auditCols && r[auditCols.deleted - 1]) continue;
-    var cls = String(r[1] || '').trim().toLowerCase();
-    var code = String(r[2] || '').trim().toUpperCase();
-    var type = String(r[4] || '').trim();
-    var qty = Number(r[5]) || 0;
-    var unitPrice = Number(r[6]) || 0;
-    var totalCost = Number(r[7]) || (unitPrice > 0 ? qty * unitPrice : 0);
-    var inst = String(r[8] || '').trim();
 
-    if (code && inst && inst !== '-') {
-      custodyByCode[code] = inst;
-    }
+    var dt = parseSheetDate_(r[0]);
+    var created = (auditCols && r[auditCols.created - 1]) ? parseSheetDate_(r[auditCols.created - 1]) : null;
+    activeRows.push({
+      row: r,
+      idx: i,
+      ts: dt ? dt.getTime() : 0,
+      createdTs: created ? created.getTime() : i
+    });
+  }
 
-    if (cls !== 'döviz' && cls !== 'doviz' && cls !== 'altın' && cls !== 'altin') continue;
-    if (!code || qty <= 0) continue;
-    if (!costMap[code]) costMap[code] = { qty: 0, totalCost: 0 };
+  activeRows.sort(function(a, b) {
+    if (a.ts !== b.ts) return a.ts - b.ts;
+    if (a.createdTs !== b.createdTs) return a.createdTs - b.createdTs;
+    return a.idx - b.idx;
+  });
 
+  function applyCost(map, key, type, qty, totalCost) {
+    if (!map[key]) map[key] = { qty: 0, totalCost: 0 };
     if (type === 'Alış' || type === 'Mevcut Varlık') {
       if (totalCost > 0) {
-        costMap[code].qty += qty;
-        costMap[code].totalCost += totalCost;
+        map[key].qty += qty;
+        map[key].totalCost += totalCost;
       }
     } else if (type === 'Satış') {
-      if (costMap[code].qty > 0) {
-        var avg = costMap[code].totalCost / costMap[code].qty;
-        costMap[code].qty = Math.max(0, costMap[code].qty - qty);
-        costMap[code].totalCost = Math.max(0, costMap[code].totalCost - qty * avg);
+      if (map[key].qty > 0) {
+        var avg = map[key].totalCost / map[key].qty;
+        map[key].qty = Math.max(0, map[key].qty - qty);
+        map[key].totalCost = Math.max(0, map[key].totalCost - qty * avg);
       }
     }
   }
 
-  return { costMap: costMap, custodyByCode: custodyByCode };
+  activeRows.forEach(function(item) {
+    var r = item.row;
+    var rawCls = String(r[1] || '').trim();
+    var cls = normalizeAssetClassKey_(rawCls);
+    var code = String(r[2] || '').trim().toUpperCase();
+    var name = String(r[3] || '').trim();
+    var type = String(r[4] || '').trim();
+    var qty = Number(r[5]) || 0;
+    var unitPrice = Number(r[6]) || 0;
+    var totalCost = Number(r[7]) || (unitPrice > 0 ? qty * unitPrice : 0);
+    var inst = normalizeCustodyName(rawCls, code, r[8]);
+
+    if (!code || qty <= 0) return;
+
+    if (cls === 'nakit tl' || type === 'Nakit Girişi' || type === 'Nakit Çıkışı') {
+      var deltaCash = (type === 'Nakit Çıkışı' || type === 'Satış') ? -qty : qty;
+      cashByInst[inst] = (cashByInst[inst] || 0) + deltaCash;
+      return;
+    }
+
+    custodyByCode[code] = inst;
+
+    var ccKey = cls + '||' + code;
+    var cciKey = ccKey + '||' + inst;
+
+    if (!assetMetaByClassCode[ccKey]) {
+      assetMetaByClassCode[ccKey] = { code: code, name: name || code, lastPrice: unitPrice || 0 };
+    } else {
+      if (name) assetMetaByClassCode[ccKey].name = name;
+      if (unitPrice > 0) assetMetaByClassCode[ccKey].lastPrice = unitPrice;
+    }
+
+    var deltaQty = (type === 'Satış') ? -qty : qty;
+    holdingsByKey[ccKey] = (holdingsByKey[ccKey] || 0) + deltaQty;
+    if (!custodyQtyByClassCode[ccKey]) custodyQtyByClassCode[ccKey] = {};
+    custodyQtyByClassCode[ccKey][inst] = (custodyQtyByClassCode[ccKey][inst] || 0) + deltaQty;
+
+    applyCost(costByClassCode, ccKey, type, qty, totalCost);
+    applyCost(costByClassCodeInst, cciKey, type, qty, totalCost);
+
+    if (cls === 'döviz' || cls === 'altın') {
+      applyCost(costMap, code, type, qty, totalCost);
+    }
+  });
+
+  return {
+    costMap: costMap,
+    costByClassCode: costByClassCode,
+    costByClassCodeInst: costByClassCodeInst,
+    holdingsByKey: holdingsByKey,
+    custodyQtyByClassCode: custodyQtyByClassCode,
+    custodyByCode: custodyByCode,
+    assetMetaByClassCode: assetMetaByClassCode,
+    cashByInst: cashByInst
+  };
+}
+
+function buildCustodyBreakdown_(custodyMapForAsset, totalQty, totalValue, fallbackInst) {
+  if (!custodyMapForAsset) {
+    return [{ institution: fallbackInst, qty: totalQty, value: totalValue }];
+  }
+  var entries = [];
+  var posSum = 0;
+  Object.keys(custodyMapForAsset).forEach(function(inst) {
+    var q = Number(custodyMapForAsset[inst]) || 0;
+    if (q > 0.0001) {
+      posSum += q;
+      entries.push({ institution: inst, qty: q });
+    }
+  });
+  if (entries.length === 0 || posSum <= 0) {
+    return [{ institution: fallbackInst, qty: totalQty, value: totalValue }];
+  }
+  return entries
+    .map(function(e) {
+      return {
+        institution: e.institution,
+        qty: e.qty,
+        value: totalValue * (e.qty / posSum)
+      };
+    })
+    .sort(function(a, b) { return b.value - a.value; });
 }
 
 function getPortfolioData() {
@@ -985,14 +1285,16 @@ function getPortfolioData() {
   var txSheet = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
   var marketSheet = ss.getSheetByName(SHEET_NAMES.MARKET);
 
-  // Toplu okuma (Bulk Read I/O optimizasyonu)
   var dashVals = dash.getDataRange().getValues();
+  var dashLayout = parseDashboardLayout_(dashVals);
   var assetsVals = assetsSheet.getDataRange().getValues();
   var marketInfo = parseMarketSheetData(marketSheet);
   var liveRates = getLiveRatesWithFallback(ss, false, marketInfo);
 
-  var txLast = txSheet.getLastRow();
+  var txLast = findLastTxDataRow_(txSheet);
   var txAudit = ensureTransactionAuditColumns(txSheet);
+  if (txLast >= 2) backfillTransactionIds_(txSheet, txAudit, txLast);
+
   var txReadCols = Math.max(TX_BASE_COLS, txAudit.id, txAudit.created, txAudit.deleted);
   var txValsRaw = txLast >= 1 ? txSheet.getRange(1, 1, txLast, txReadCols).getValues() : [];
   var txValsDisp = txLast >= 2 ? txSheet.getRange(2, 1, txLast - 1, txReadCols).getDisplayValues() : [];
@@ -1001,132 +1303,239 @@ function getPortfolioData() {
   var costMap = txMeta.costMap;
   var custodyByCode = txMeta.custodyByCode;
 
-  // 1. Varlık Dağılımı ve Hedef Oranlar (B10:I16 -> 0-indexed satır 9..15)
-  var allocationRows = [];
-  for (var dr = 9; dr <= Math.min(15, dashVals.length - 1); dr++) {
+  // 1. Hedef Pay Oranlarını Dashboard'dan oku
+  var targetPctByClass = {};
+  var assetStartRow = dashLayout.assetHeaderRow >= 0 ? dashLayout.assetHeaderRow + 1 : 9;
+  var assetEndRow = Math.min(assetStartRow + 8, dashVals.length - 1);
+  for (var dr = assetStartRow; dr <= assetEndRow; dr++) {
     var row = dashVals[dr];
-    var nm = String(row[1] || '').trim();
-    var val = Number(row[2]) || 0;
-    if (!nm || nm.toUpperCase() === 'TOPLAM' || val <= 0) continue;
-
-    // Hedef yüzde sütununu dinamik tespit et (D, E veya F sütunlarında 0 < x <= 1 arası hedef oran varsa)
+    var nm = String(row[dashLayout.assetNameCol] || '').trim();
+    if (!nm || nm.toUpperCase() === 'TOPLAM') break;
     var targetPct = null;
-    for (var tc = 4; tc <= Math.min(8, row.length - 1); tc++) {
+    for (var tc = dashLayout.assetNameCol + 3; tc <= Math.min(dashLayout.assetNameCol + 7, row.length - 1); tc++) {
       var cand = row[tc];
       if (typeof cand === 'number' && cand > 0 && cand <= 1) {
         targetPct = cand;
         break;
       }
     }
-
-    allocationRows.push({
-      name: nm,
-      value: val,
-      currentPct: Number(row[3]) || 0,
-      targetPct: targetPct
-    });
+    targetPctByClass[normalizeAssetClassKey_(nm)] = targetPct;
   }
 
-  // 2. Yatırım Fonları
-  var rawFundRows = readDynamicSection(fundsSheet, 4, 11, ['TOPLAM', 'TOPLAM FON']);
-  var funds = rawFundRows
-    .filter(function(r) { return String(r[0] || '').trim() !== '' && Number(r[2]) > 0; })
-    .map(function(r) {
-      var code = String(r[0] || '').trim().toUpperCase();
-      var inst = custodyByCode[code] || normalizeCustodyName('Fon', code, '');
-      return {
-        code: code,
-        name: String(r[1] || '').trim(),
-        lots: Number(r[2]) || 0,
-        avgCost: Number(r[3]) || 0,
-        totalCost: Number(r[4]) || 0,
-        price: Number(r[5]) || 0,
-        marketValue: Number(r[6]) || 0,
-        pnl: Number(r[7]) || 0,
-        pnlPct: Number(r[8]) || 0,
-        institution: inst
-      };
-    });
+  // 2. Yatırım Fonları (Sheet + İşlemler'den keşfedilen yeni fonlar + kurum kırılımı)
+  var fundStartRow = findFundsStartRow_(fundsSheet);
+  var rawFundRows = readDynamicSection(fundsSheet, fundStartRow, 11, ['TOPLAM', 'TOPLAM FON']);
+  var seenFundCodes = {};
+  var funds = [];
 
-  // 3. Döviz, Altın ve Nakit (Bellek içi matris üzerinden)
+  rawFundRows.forEach(function(r) {
+    var code = String(r[0] || '').trim().toUpperCase();
+    if (!code) return;
+    seenFundCodes[code] = true;
+
+    var ccKey = 'fon||' + code;
+    var txQty = txMeta.holdingsByKey[ccKey];
+    var sheetLots = Number(r[2]) || 0;
+    var lots = (typeof txQty === 'number') ? txQty : sheetLots;
+    if (lots <= 0.0001) return;
+
+    var sheetPrice = Number(r[5]) || 0;
+    var price = sheetPrice > 0 ? sheetPrice : fetchTefasFundPrice_(code);
+    var costInfo = txMeta.costByClassCode[ccKey];
+    var totalCost = (costInfo && costInfo.qty > 0) ? (costInfo.totalCost * (lots / costInfo.qty)) : (Number(r[4]) || 0);
+    var avgCost = lots > 0 && totalCost > 0 ? (totalCost / lots) : (Number(r[3]) || 0);
+    var marketValue = price > 0 ? lots * price : (Number(r[6]) || 0);
+    var pnl = totalCost > 0 ? (marketValue - totalCost) : (Number(r[7]) || 0);
+    var pnlPct = totalCost > 0 ? (pnl / totalCost) : (Number(r[8]) || 0);
+
+    var fallbackInst = String(r[10] || '').trim() || custodyByCode[code] || normalizeCustodyName('Fon', code, '');
+    var breakdown = buildCustodyBreakdown_(txMeta.custodyQtyByClassCode[ccKey], lots, marketValue, fallbackInst);
+
+    funds.push({
+      code: code,
+      name: String(r[1] || '').trim() || (txMeta.assetMetaByClassCode[ccKey] ? txMeta.assetMetaByClassCode[ccKey].name : code),
+      lots: lots,
+      avgCost: avgCost,
+      totalCost: totalCost,
+      price: price,
+      marketValue: marketValue,
+      pnl: pnl,
+      pnlPct: pnlPct,
+      institution: breakdown[0].institution,
+      custodyBreakdown: breakdown
+    });
+  });
+
+  // İşlemler'de olup Yatırım Fonları sekmesinde henüz satırı olmayan yeni fonları ekle
+  Object.keys(txMeta.holdingsByKey).forEach(function(ccKey) {
+    if (ccKey.indexOf('fon||') !== 0) return;
+    var code = ccKey.split('||')[1];
+    if (seenFundCodes[code]) return;
+    var lots = txMeta.holdingsByKey[ccKey] || 0;
+    if (lots <= 0.0001) return;
+
+    var meta = txMeta.assetMetaByClassCode[ccKey] || { name: code, lastPrice: 0 };
+    var price = fetchTefasFundPrice_(code) || meta.lastPrice || 0;
+    var costInfo = txMeta.costByClassCode[ccKey];
+    var totalCost = (costInfo && costInfo.qty > 0) ? (costInfo.totalCost * (lots / costInfo.qty)) : 0;
+    var avgCost = lots > 0 && totalCost > 0 ? (totalCost / lots) : 0;
+    var marketValue = price > 0 ? lots * price : totalCost;
+    var pnl = totalCost > 0 ? (marketValue - totalCost) : 0;
+    var pnlPct = totalCost > 0 ? (pnl / totalCost) : 0;
+    var fallbackInst = custodyByCode[code] || normalizeCustodyName('Fon', code, '');
+    var breakdown = buildCustodyBreakdown_(txMeta.custodyQtyByClassCode[ccKey], lots, marketValue, fallbackInst);
+
+    funds.push({
+      code: code,
+      name: meta.name,
+      lots: lots,
+      avgCost: avgCost,
+      totalCost: totalCost,
+      price: price,
+      marketValue: marketValue,
+      pnl: pnl,
+      pnlPct: pnlPct,
+      institution: breakdown[0].institution,
+      custodyBreakdown: breakdown
+    });
+  });
+
+  // 3. Döviz, Altın ve Nakit
   var fxStartIdx = findSectionStartIndexInMatrix(assetsVals, 'döviz', 3);
   var rawFxRows = readDynamicSectionFromMatrix(assetsVals, fxStartIdx, ['TOPLAM', 'TOPLAM DÖVİZ', 'ALTIN', 'ALTIN & KIYMETLİ MADENLER']);
-  var fx = rawFxRows
-    .filter(function(r) { return Number(r[2]) > 0; })
-    .map(function(r) {
-      var code = String(r[0] || '').trim().toUpperCase();
-      var amount = Number(r[2]) || 0;
-      var sheetRate = Number(r[3]) || 0;
-      var rate = sheetRate > 0 ? sheetRate : (code === 'USD' && liveRates ? liveRates.usd : (code === 'EUR' && liveRates ? liveRates.eur : 0));
-      var value = sheetRate > 0 ? (Number(r[4]) || amount * rate) : (amount * rate);
+  var seenFxCodes = {};
+  var fx = [];
 
-      var avgCost = 0;
-      if (costMap[code] && costMap[code].qty > 0) {
-        avgCost = costMap[code].totalCost / costMap[code].qty;
-      }
-      // Maliyet bilgisi yoksa uydurma bir değer kullanılmaz; kâr/zarar "bilinmiyor" kalır.
+  function buildFxEntry(code, name, amount, sheetRate, sheetValue) {
+    var ccKey = 'döviz||' + code;
+    var liveRate = liveRates && liveRates.byCode ? (liveRates.byCode[code] || 0) : 0;
+    var rate = sheetRate > 0 ? sheetRate : liveRate;
+    var value = sheetRate > 0 ? (sheetValue > 0 ? sheetValue : amount * rate) : (amount * rate);
 
-      var totalCost = avgCost > 0 ? avgCost * amount : 0;
-      var pnl = avgCost > 0 ? (value - totalCost) : null;
-      var pnlPct = totalCost > 0 ? (pnl / totalCost) : null;
-      var inst = custodyByCode[code] || normalizeCustodyName('Döviz', code, '');
+    var avgCost = 0;
+    if (costMap[code] && costMap[code].qty > 0) {
+      avgCost = costMap[code].totalCost / costMap[code].qty;
+    }
+    var totalCost = avgCost > 0 ? avgCost * amount : 0;
+    var pnl = avgCost > 0 ? (value - totalCost) : null;
+    var pnlPct = totalCost > 0 ? (pnl / totalCost) : null;
+    var fallbackInst = custodyByCode[code] || normalizeCustodyName('Döviz', code, '');
+    var breakdown = buildCustodyBreakdown_(txMeta.custodyQtyByClassCode[ccKey], amount, value, fallbackInst);
 
-      return {
-        code: code,
-        name: String(r[1] || '').trim(),
-        amount: amount,
-        rate: rate,
-        value: value,
-        avgCost: avgCost > 0 ? avgCost : null,
-        totalCost: totalCost > 0 ? totalCost : null,
-        pnl: pnl,
-        pnlPct: pnlPct,
-        institution: inst
-      };
-    });
+    return {
+      code: code,
+      name: name,
+      amount: amount,
+      rate: rate,
+      value: value,
+      avgCost: avgCost > 0 ? avgCost : null,
+      totalCost: totalCost > 0 ? totalCost : null,
+      pnl: pnl,
+      pnlPct: pnlPct,
+      institution: breakdown[0].institution,
+      custodyBreakdown: breakdown
+    };
+  }
 
-  var goldStartIdx = findSectionStartIndexInMatrix(assetsVals, 'altın', 16);
+  rawFxRows.forEach(function(r) {
+    var code = String(r[0] || '').trim().toUpperCase();
+    if (!code) return;
+    seenFxCodes[code] = true;
+    var ccKey = 'döviz||' + code;
+    var txAmt = txMeta.holdingsByKey[ccKey];
+    var amount = (typeof txAmt === 'number') ? txAmt : (Number(r[2]) || 0);
+    if (amount <= 0.0001) return;
+    var sheetRate = Number(r[3]) || 0;
+    var sheetVal = (typeof txAmt === 'number' && Math.abs(txAmt - (Number(r[2]) || 0)) > 0.0001) ? 0 : (Number(r[4]) || 0);
+    fx.push(buildFxEntry(code, String(r[1] || '').trim() || code, amount, sheetRate, sheetVal));
+  });
+
+  Object.keys(txMeta.holdingsByKey).forEach(function(ccKey) {
+    if (ccKey.indexOf('döviz||') !== 0) return;
+    var code = ccKey.split('||')[1];
+    if (seenFxCodes[code]) return;
+    var amount = txMeta.holdingsByKey[ccKey] || 0;
+    if (amount <= 0.0001) return;
+    var meta = txMeta.assetMetaByClassCode[ccKey] || { name: code, lastPrice: 0 };
+    fx.push(buildFxEntry(code, meta.name, amount, 0, 0));
+  });
+
+  var goldStartIdx = findSectionStartIndexInMatrix(assetsVals, 'altın', 14);
   var rawGoldRows = readDynamicSectionFromMatrix(assetsVals, goldStartIdx, ['TOPLAM', 'TOPLAM ALTIN', 'NAKİT', 'NAKİT TL']);
-  var gold = rawGoldRows
-    .filter(function(r) { return Number(r[2]) > 0; })
-    .map(function(r) {
-      var code = String(r[0] || '').trim();
-      var codeUpper = code.toUpperCase();
-      var amount = Number(r[2]) || 0;
-      var price = Number(r[3]) || 0;
-      var value = Number(r[4]) || 0;
+  var seenGoldCodes = {};
+  var gold = [];
 
-      var avgCost = (costMap[codeUpper] && costMap[codeUpper].qty > 0)
-        ? (costMap[codeUpper].totalCost / costMap[codeUpper].qty)
-        : 0;
-      var totalCost = avgCost > 0 ? avgCost * amount : 0;
-      var pnl = avgCost > 0 ? (value - totalCost) : null;
-      var pnlPct = totalCost > 0 ? (pnl / totalCost) : null;
-      var inst = custodyByCode[codeUpper] || normalizeCustodyName('Altın', codeUpper, '');
+  function buildGoldEntry(code, name, amount, price, sheetValue) {
+    var codeUpper = code.toUpperCase();
+    var ccKey = 'altın||' + codeUpper;
+    var value = sheetValue > 0 ? sheetValue : (amount * price);
+    var avgCost = (costMap[codeUpper] && costMap[codeUpper].qty > 0)
+      ? (costMap[codeUpper].totalCost / costMap[codeUpper].qty)
+      : 0;
+    var totalCost = avgCost > 0 ? avgCost * amount : 0;
+    var pnl = avgCost > 0 ? (value - totalCost) : null;
+    var pnlPct = totalCost > 0 ? (pnl / totalCost) : null;
+    var fallbackInst = custodyByCode[codeUpper] || normalizeCustodyName('Altın', codeUpper, '');
+    var breakdown = buildCustodyBreakdown_(txMeta.custodyQtyByClassCode[ccKey], amount, value, fallbackInst);
 
-      return {
-        code: code,
-        name: String(r[1] || '').trim(),
-        amount: amount,
-        price: price,
-        value: value,
-        avgCost: avgCost > 0 ? avgCost : null,
-        totalCost: totalCost > 0 ? totalCost : null,
-        pnl: pnl,
-        pnlPct: pnlPct,
-        institution: inst
-      };
-    });
+    return {
+      code: code,
+      name: name,
+      amount: amount,
+      price: price,
+      value: value,
+      avgCost: avgCost > 0 ? avgCost : null,
+      totalCost: totalCost > 0 ? totalCost : null,
+      pnl: pnl,
+      pnlPct: pnlPct,
+      institution: breakdown[0].institution,
+      custodyBreakdown: breakdown
+    };
+  }
+
+  rawGoldRows.forEach(function(r) {
+    var code = String(r[0] || '').trim();
+    if (!code) return;
+    var codeUpper = code.toUpperCase();
+    seenGoldCodes[codeUpper] = true;
+    var ccKey = 'altın||' + codeUpper;
+    var txAmt = txMeta.holdingsByKey[ccKey];
+    var amount = (typeof txAmt === 'number') ? txAmt : (Number(r[2]) || 0);
+    if (amount <= 0.0001) return;
+    var price = Number(r[3]) || 0;
+    var sheetVal = (typeof txAmt === 'number' && Math.abs(txAmt - (Number(r[2]) || 0)) > 0.0001) ? 0 : (Number(r[4]) || 0);
+    gold.push(buildGoldEntry(code, String(r[1] || '').trim() || code, amount, price, sheetVal));
+  });
+
+  Object.keys(txMeta.holdingsByKey).forEach(function(ccKey) {
+    if (ccKey.indexOf('altın||') !== 0) return;
+    var codeUpper = ccKey.split('||')[1];
+    if (seenGoldCodes[codeUpper]) return;
+    var amount = txMeta.holdingsByKey[ccKey] || 0;
+    if (amount <= 0.0001) return;
+    var meta = txMeta.assetMetaByClassCode[ccKey] || { code: codeUpper, name: codeUpper, lastPrice: 0 };
+    gold.push(buildGoldEntry(meta.code || codeUpper, meta.name, amount, meta.lastPrice || 0, 0));
+  });
 
   var cashStartIdx = findSectionStartIndexInMatrix(assetsVals, 'nakit', 26);
-  var rawCashRows = readDynamicSectionFromMatrix(assetsVals, cashStartIdx, ['TOPLAM', 'TOPLAM NAKİT']);
-  var cash = rawCashRows
-    .filter(function(r) { return r[0] && Number(r[2]) > 0; })
-    .map(function(r) {
-      return { institution: String(r[0] || '').trim(), amount: Number(r[2]) || 0 };
-    });
+  var rawCashRows = readDynamicSectionFromMatrix(assetsVals, cashStartIdx, ['TOPLAM', 'TOPLAM NAKİT', 'TOPLAM NAKİT TL']);
+  var seenCashInst = {};
+  var cash = [];
 
-  // 4. Dinamik Saklama Yeri Dağılımı
+  rawCashRows.forEach(function(r) {
+    var inst = String(r[0] || '').trim();
+    if (!inst) return;
+    seenCashInst[inst] = true;
+    var amt = (typeof txMeta.cashByInst[inst] === 'number') ? txMeta.cashByInst[inst] : (Number(r[2]) || 0);
+    if (amt > 0.01) cash.push({ institution: inst, amount: amt });
+  });
+  Object.keys(txMeta.cashByInst).forEach(function(inst) {
+    if (seenCashInst[inst]) return;
+    var amt = txMeta.cashByInst[inst];
+    if (amt > 0.01) cash.push({ institution: inst, amount: amt });
+  });
+
+  // 4. Dinamik Saklama Yeri Dağılımı (varlıklar çoklu kurumda bölünmüşse gerçek tutarıyla dağıt)
   var custodyMap = {
     'İş Bankası': 0,
     'Fiziki/Diğer': 0
@@ -1136,14 +1545,29 @@ function getPortfolioData() {
     custodyMap[key] = (custodyMap[key] || 0) + (Number(val) || 0);
   };
 
-  funds.forEach(function(f) { addCustody(f.institution, f.marketValue); });
-  gold.forEach(function(g) { addCustody(g.institution, g.value); });
-  fx.forEach(function(x) { addCustody(x.institution, x.value); });
+  funds.forEach(function(f) {
+    (f.custodyBreakdown || [{ institution: f.institution, value: f.marketValue }]).forEach(function(b) {
+      addCustody(b.institution, b.value);
+    });
+  });
+  gold.forEach(function(g) {
+    (g.custodyBreakdown || [{ institution: g.institution, value: g.value }]).forEach(function(b) {
+      addCustody(b.institution, b.value);
+    });
+  });
+  fx.forEach(function(x) {
+    (x.custodyBreakdown || [{ institution: x.institution, value: x.value }]).forEach(function(b) {
+      addCustody(b.institution, b.value);
+    });
+  });
   cash.forEach(function(c) { addCustody(c.institution, c.amount); });
 
-  for (var cr = 17; cr <= Math.min(27, dashVals.length - 1); cr++) {
-    var instName = String(dashVals[cr][1] || '').trim();
-    if (instName && instName.toUpperCase() !== 'TOPLAM' && !(instName in custodyMap)) {
+  var custStartRow = dashLayout.custodyHeaderRow >= 0 ? dashLayout.custodyHeaderRow + 1 : 17;
+  var custEndRow = Math.min(custStartRow + 12, dashVals.length - 1);
+  for (var cr = custStartRow; cr <= custEndRow; cr++) {
+    var instName = String(dashVals[cr][dashLayout.custodyNameCol] || '').trim();
+    if (!instName || instName.toUpperCase().indexOf('TOPLAM') === 0) break;
+    if (!(instName in custodyMap)) {
       custodyMap[instName] = 0;
     }
   }
@@ -1162,11 +1586,28 @@ function getPortfolioData() {
     })
     .sort(function(a, b) { return b.value - a.value; });
 
+  // 5. Varlık Sınıfı Dağılımı (hesaplanan gerçek toplamlar üzerinden)
+  var sumFunds = funds.reduce(function(s, f) { return s + (Number(f.marketValue) || 0); }, 0);
+  var sumGold = gold.reduce(function(s, g) { return s + (Number(g.value) || 0); }, 0);
+  var sumFx = fx.reduce(function(s, x) { return s + (Number(x.value) || 0); }, 0);
+  var sumCash = cash.reduce(function(s, c) { return s + (Number(c.amount) || 0); }, 0);
+  var computedTotal = sumFunds + sumGold + sumFx + sumCash;
+
+  var allocationRows = [
+    { name: 'Fon', value: sumFunds, targetPct: targetPctByClass['fon'] !== undefined ? targetPctByClass['fon'] : null },
+    { name: 'Altın', value: sumGold, targetPct: targetPctByClass['altın'] !== undefined ? targetPctByClass['altın'] : null },
+    { name: 'Döviz', value: sumFx, targetPct: targetPctByClass['döviz'] !== undefined ? targetPctByClass['döviz'] : null },
+    { name: 'Nakit TL', value: sumCash, targetPct: targetPctByClass['nakit tl'] !== undefined ? targetPctByClass['nakit tl'] : null }
+  ].filter(function(a) { return a.value > 0; }).map(function(a) {
+    a.currentPct = computedTotal > 0 ? a.value / computedTotal : 0;
+    return a;
+  });
+
   var usdRate = (marketInfo.usd > 20) ? marketInfo.usd : (liveRates && liveRates.usd ? liveRates.usd : 0);
   var eurRate = (marketInfo.eur > 20) ? marketInfo.eur : (liveRates && liveRates.eur ? liveRates.eur : 0);
   var gram24Price = gold.length > 0 ? gold[0].price : 0;
 
-  // 5. Son İşlemler (yumuşak silinenler hariç)
+  // 6. Son İşlemler (yumuşak silinenler hariç)
   var transactions = [];
   for (var i = txValsDisp.length - 1; i >= 0; i--) {
     var tRow = txValsDisp[i];
@@ -1176,6 +1617,8 @@ function getPortfolioData() {
     var rawQty = Number(rawRow[5]) || 0;
     var rawUnitPrice = Number(rawRow[6]) || 0;
     var rawTotalCost = Number(rawRow[7]) || (rawQty * rawUnitPrice) || 0;
+    var rawDate = parseSheetDate_(rawRow[0]);
+    var dateIso = rawDate ? Utilities.formatDate(rawDate, TZ, 'yyyy-MM-dd') : '';
     var createdAt = txAudit && rawRow[txAudit.created - 1] instanceof Date
       ? rawRow[txAudit.created - 1].toISOString()
       : '';
@@ -1183,6 +1626,7 @@ function getPortfolioData() {
       rowNum: i + 2,
       id: tRow[txAudit.id - 1] || '',
       date: tRow[0] || '',
+      dateIso: dateIso,
       assetClass: tRow[1] || '',
       code: tRow[2] || '',
       name: tRow[3] || '',
@@ -1200,12 +1644,13 @@ function getPortfolioData() {
     if (transactions.length >= MAX_TRANSACTIONS_IN_RESPONSE) break;
   }
 
-  // 6. Tarihçe: eski kayıtlar günlük/haftalık toplanır; 400 satır sınırı yoktur.
+  // 7. Tarihçe
   var historyPoints = aggregateHistoryPoints_(readHistoryPoints_(histSheet));
   var history = historyPoints.map(function(p) {
     return {
       date: Utilities.formatDate(p.dt, TZ, 'dd.MM.yyyy HH:mm'),
       total: p.total,
+      usdRate: p.usdRate || 0,
       gold: p.gold,
       funds: p.funds,
       fx: p.fx,
@@ -1216,13 +1661,14 @@ function getPortfolioData() {
     };
   });
 
-  var dashTotal = (dashVals.length >= 5 && dashVals[4].length >= 2) ? Number(dashVals[4][1]) : 0;
+  var institutionsList = Object.keys(custodyMap);
 
   return {
-    totalValue: dashTotal || totalCustody,
+    totalValue: computedTotal > 0 ? computedTotal : totalCustody,
     ticker: { usd: usdRate, eur: eurRate, gram24: gram24Price },
     allocation: allocationRows,
     custody: custodyRows,
+    institutions: institutionsList,
     funds: funds,
     fx: fx,
     gold: gold,
@@ -1245,8 +1691,7 @@ function addTransaction(tx, clientId) {
     var auditCols = ensureTransactionAuditColumns(sheet);
     var id = textValue_(clientId, 80).replace(/[^A-Za-z0-9_-]/g, '') || Utilities.getUuid();
 
-    // Tekilleştirme: aynı istemci kimliğiyle gelen tekrar denemeler ikinci kez yazılmaz.
-    var lastRowBefore = sheet.getLastRow();
+    var lastRowBefore = findLastTxDataRow_(sheet);
     if (lastRowBefore > 1) {
       var existingIds = sheet.getRange(2, auditCols.id, lastRowBefore - 1, 1).getDisplayValues();
       for (var i = 0; i < existingIds.length; i++) {
@@ -1276,7 +1721,7 @@ function addTransaction(tx, clientId) {
     row[auditCols.created - 1] = new Date();
     row[auditCols.deleted - 1] = '';
 
-    var targetRow = sheet.getLastRow() + 1;
+    var targetRow = lastRowBefore + 1;
     if (targetRow > sheet.getMaxRows()) {
       sheet.insertRowsAfter(sheet.getMaxRows(), targetRow - sheet.getMaxRows());
     }
@@ -1296,7 +1741,7 @@ function addTransaction(tx, clientId) {
   }
 }
 
-function deleteTransaction(rowNum) {
+function updateTransaction(rowNum, txId, tx) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw new Error('LOCK_TIMEOUT');
 
@@ -1305,12 +1750,76 @@ function deleteTransaction(rowNum) {
     var sheet = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
     if (!sheet) throw new Error('MISSING_SHEET');
 
-    var target = Math.floor(Number(rowNum));
-    if (!isFinite(target) || target < 2 || target > sheet.getLastRow()) {
+    var auditCols = ensureTransactionAuditColumns(sheet);
+    var target = txId ? findTransactionRowById_(sheet, auditCols, txId) : 0;
+    if (!target) target = Math.floor(Number(rowNum));
+
+    var lastData = findLastTxDataRow_(sheet);
+    if (!isFinite(target) || target < 2 || target > lastData) {
       throw new Error('INVALID_ROW');
     }
 
+    var width = Math.max(TX_BASE_COLS, auditCols.id, auditCols.created, auditCols.deleted);
+    var current = sheet.getRange(target, 1, 1, width).getValues()[0];
+    if (!current[1] && !current[2] && !current[3]) throw new Error('INVALID_ROW');
+    if (current[auditCols.deleted - 1]) throw new Error('INVALID_ROW');
+
+    var v = validateTransactionInput_(tx);
+    var unitPriceCell = v.unitPrice === null ? '-' : v.unitPrice;
+    var totalCost = v.unitPrice === null ? '-' : Math.round(v.qty * v.unitPrice * 100) / 100;
+
+    var baseVals = [[
+      v.date,
+      safeSheetText_(v.assetClass, 40),
+      safeSheetText_(v.code, 30),
+      safeSheetText_(v.name, 200),
+      safeSheetText_(v.type, 40),
+      v.qty,
+      unitPriceCell,
+      totalCost,
+      safeSheetText_(v.institution, 100),
+      safeSheetText_(v.notes || '', 500)
+    ]];
+    sheet.getRange(target, 1, 1, TX_BASE_COLS).setValues(baseVals);
+
+    if (!current[auditCols.id - 1]) {
+      sheet.getRange(target, auditCols.id).setValue(txId || Utilities.getUuid());
+    }
+
+    appendAuditLog_('Güncelle', {
+      row: target,
+      id: current[auditCols.id - 1] || txId || '',
+      code: v.code,
+      type: v.type,
+      qty: v.qty,
+      totalCost: totalCost
+    });
+
+    SpreadsheetApp.flush();
+    return getPortfolioData();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteTransaction(rowNum, txId) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('LOCK_TIMEOUT');
+
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
+    if (!sheet) throw new Error('MISSING_SHEET');
+
     var auditCols = ensureTransactionAuditColumns(sheet);
+    var target = txId ? findTransactionRowById_(sheet, auditCols, txId) : 0;
+    if (!target) target = Math.floor(Number(rowNum));
+
+    var lastData = findLastTxDataRow_(sheet);
+    if (!isFinite(target) || target < 2 || target > lastData) {
+      throw new Error('INVALID_ROW');
+    }
+
     var width = Math.max(TX_BASE_COLS, auditCols.id, auditCols.created, auditCols.deleted);
     var current = sheet.getRange(target, 1, 1, width).getValues()[0];
     if (!current[1] && !current[2] && !current[3]) throw new Error('INVALID_ROW');
@@ -1330,10 +1839,138 @@ function deleteTransaction(rowNum) {
     lock.releaseLock();
   }
 }
+
 /**
- * Zaman tabanlı tetikleyiciyi kurar (15 dakikada bir çalışır; akıllı snapshot
- * fonksiyonu hangi kayıtların yazılacağına kendi karar verir).
+ * E-tablo formüllerini Türkiye yerel ayarına (;) ve mevcut satır/sütun yapısına göre onarır:
+ * 1. İşlemler sayfasındaki boş satırların H kolonundaki önceden doldurulmuş formülleri temizler.
+ * 2. Yatırım Fonları, Döviz & Altın & Nakit (toplam satırı dahil) ve Dashboard kurum dağılımı
+ *    formüllerini Satış/Nakit Çıkışı düşecek ve Silinme kolonu dolu satırları yok sayacak şekilde günceller.
  */
+function repairSheetFormulas() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var txSheet = ss.getSheetByName(SHEET_NAMES.TRANSACTIONS);
+  var fundsSheet = ss.getSheetByName(SHEET_NAMES.FUNDS);
+  var assetsSheet = ss.getSheetByName(SHEET_NAMES.ASSETS);
+  var dashSheet = ss.getSheetByName(SHEET_NAMES.DASHBOARD);
+  var histSheet = ss.getSheetByName(SHEET_NAMES.HISTORY);
+
+  var delColLetter = 'M';
+
+  // 1. İşlemler sayfası temizliği ve Silinme sütunu tespiti
+  if (txSheet) {
+    var auditCols = ensureTransactionAuditColumns(txSheet);
+    delColLetter = colToLetter_(auditCols.deleted);
+    var lastData = findLastTxDataRow_(txSheet);
+    if (lastData >= 2) backfillTransactionIds_(txSheet, auditCols, lastData);
+    var maxRow = txSheet.getLastRow();
+    if (maxRow > lastData) {
+      txSheet.getRange(lastData + 1, 8, maxRow - lastData, 1).clearContent();
+    }
+  }
+
+  // 2. Yatırım Fonları sayfası
+  if (fundsSheet) {
+    var fundStartRow = findFundsStartRow_(fundsSheet);
+    var fundRows = readDynamicSection(fundsSheet, fundStartRow, 11, ['TOPLAM', 'TOPLAM FON']);
+    for (var i = 0; i < fundRows.length; i++) {
+      var rNum = fundStartRow + i;
+      var code = String(fundRows[i][0] || '').trim();
+      if (!code) continue;
+
+      fundsSheet.getRange(rNum, 3).setFormula(
+        '=SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + rNum + '; \'İşlemler\'!$B:$B; "Fon"; \'İşlemler\'!$E:$E; "Alış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '+SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + rNum + '; \'İşlemler\'!$B:$B; "Fon"; \'İşlemler\'!$E:$E; "Mevcut Varlık"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '-SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + rNum + '; \'İşlemler\'!$B:$B; "Fon"; \'İşlemler\'!$E:$E; "Satış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")'
+      );
+      fundsSheet.getRange(rNum, 5).setFormula(
+        '=SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$C:$C; A' + rNum + '; \'İşlemler\'!$B:$B; "Fon"; \'İşlemler\'!$E:$E; "Alış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '+SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$C:$C; A' + rNum + '; \'İşlemler\'!$B:$B; "Fon"; \'İşlemler\'!$E:$E; "Mevcut Varlık"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '-SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$C:$C; A' + rNum + '; \'İşlemler\'!$B:$B; "Fon"; \'İşlemler\'!$E:$E; "Satış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")'
+      );
+    }
+  }
+
+  // 3. Döviz & Altın & Nakit sayfası
+  if (assetsSheet) {
+    var vals = assetsSheet.getDataRange().getValues();
+
+    var fxIdx = findSectionStartIndexInMatrix(vals, 'döviz', 3);
+    var fxRows = readDynamicSectionFromMatrix(vals, fxIdx, ['TOPLAM', 'TOPLAM DÖVİZ', 'ALTIN', 'ALTIN & KIYMETLİ MADENLER', 'KURUM / PLATFORM']);
+    for (var fi = 0; fi < fxRows.length; fi++) {
+      var fr = fxIdx + 1 + fi;
+      if (!String(fxRows[fi][0] || '').trim()) continue;
+      assetsSheet.getRange(fr, 3).setFormula(
+        '=SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + fr + '; \'İşlemler\'!$B:$B; "Döviz"; \'İşlemler\'!$E:$E; "Alış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '+SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + fr + '; \'İşlemler\'!$B:$B; "Döviz"; \'İşlemler\'!$E:$E; "Mevcut Varlık"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '-SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + fr + '; \'İşlemler\'!$B:$B; "Döviz"; \'İşlemler\'!$E:$E; "Satış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")'
+      );
+    }
+
+    var goldIdx = findSectionStartIndexInMatrix(vals, 'altın', 14);
+    var goldRows = readDynamicSectionFromMatrix(vals, goldIdx, ['TOPLAM', 'TOPLAM ALTIN', 'NAKİT', 'NAKİT TL']);
+    for (var gi = 0; gi < goldRows.length; gi++) {
+      var gr = goldIdx + 1 + gi;
+      if (!String(goldRows[gi][0] || '').trim()) continue;
+      assetsSheet.getRange(gr, 3).setFormula(
+        '=SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + gr + '; \'İşlemler\'!$B:$B; "Altın"; \'İşlemler\'!$E:$E; "Alış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '+SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + gr + '; \'İşlemler\'!$B:$B; "Altın"; \'İşlemler\'!$E:$E; "Mevcut Varlık"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '-SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$C:$C; A' + gr + '; \'İşlemler\'!$B:$B; "Altın"; \'İşlemler\'!$E:$E; "Satış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")'
+      );
+    }
+
+    var cashIdx = findSectionStartIndexInMatrix(vals, 'nakit', 26);
+    var cashRows = readDynamicSectionFromMatrix(vals, cashIdx, ['TOPLAM', 'TOPLAM NAKİT', 'TOPLAM NAKİT TL']);
+    for (var ci = 0; ci < cashRows.length; ci++) {
+      var cr = cashIdx + 1 + ci;
+      if (!String(cashRows[ci][0] || '').trim()) continue;
+      assetsSheet.getRange(cr, 3).setFormula(
+        '=SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$B:$B; "Nakit TL"; \'İşlemler\'!$I:$I; A' + cr + '; \'İşlemler\'!$E:$E; "Nakit Girişi"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '+SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$B:$B; "Nakit TL"; \'İşlemler\'!$I:$I; A' + cr + '; \'İşlemler\'!$E:$E; "Mevcut Varlık"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+        '-SUMIFS(\'İşlemler\'!$F:$F; \'İşlemler\'!$B:$B; "Nakit TL"; \'İşlemler\'!$I:$I; A' + cr + '; \'İşlemler\'!$E:$E; "Nakit Çıkışı"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")'
+      );
+    }
+    if (cashRows.length > 0) {
+      var cashFirstRow = cashIdx + 1;
+      var cashLastRow = cashIdx + cashRows.length;
+      var cashTotalRow = cashLastRow + 1;
+      if (cashTotalRow <= vals.length && String(vals[cashTotalRow - 1][0] || '').trim().toUpperCase().indexOf('TOPLAM') === 0) {
+        assetsSheet.getRange(cashTotalRow, 3).setFormula('=SUM(C' + cashFirstRow + ':C' + cashLastRow + ')');
+      }
+    }
+  }
+
+  // 4. Dashboard Kurum Dağılımı (başlık ve kurum sütununu dinamik tespit eder)
+  if (dashSheet) {
+    var dVals = dashSheet.getDataRange().getValues();
+    var dashLayout = parseDashboardLayout_(dVals);
+    if (dashLayout.custodyHeaderRow >= 0) {
+      var nameColIdx = dashLayout.custodyNameCol;
+      var valColNum = dashLayout.custodyValCol + 1;
+      var nameColLetter = colToLetter_(nameColIdx + 1);
+      for (var dr = dashLayout.custodyHeaderRow + 1; dr < dVals.length; dr++) {
+        var instName = String(dVals[dr][nameColIdx] || '').trim();
+        if (!instName || instName.toUpperCase().indexOf('TOPLAM') === 0) break;
+        var sheetRow = dr + 1;
+        dashSheet.getRange(sheetRow, valColNum).setFormula(
+          '=SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$I:$I; ' + nameColLetter + sheetRow + '; \'İşlemler\'!$E:$E; "Alış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+          '+SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$I:$I; ' + nameColLetter + sheetRow + '; \'İşlemler\'!$E:$E; "Mevcut Varlık"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+          '+SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$I:$I; ' + nameColLetter + sheetRow + '; \'İşlemler\'!$E:$E; "Nakit Girişi"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+          '-SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$I:$I; ' + nameColLetter + sheetRow + '; \'İşlemler\'!$E:$E; "Satış"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")' +
+          '-SUMIFS(\'İşlemler\'!$H:$H; \'İşlemler\'!$I:$I; ' + nameColLetter + sheetRow + '; \'İşlemler\'!$E:$E; "Nakit Çıkışı"; \'İşlemler\'!$' + delColLetter + ':$' + delColLetter + '; "")'
+        );
+      }
+    }
+  }
+
+  if (histSheet && histSheet.getLastRow() >= 1) {
+    if (!String(histSheet.getRange(1, 3).getDisplayValue() || '').trim()) {
+      histSheet.getRange(1, 3).setValue('USD/TRY');
+    }
+  }
+
+  SpreadsheetApp.flush();
+}
+
 function installTriggers() {
   var triggers = ScriptApp.getProjectTriggers();
   triggers.forEach(function(t) {
@@ -1346,19 +1983,18 @@ function installTriggers() {
   Logger.log('portfolioHistory tetikleyicisi 15 dakikada bir olacak şekilde kuruldu.');
 }
 
-/** E-tablo menüsüne hızlı işlemler ekler. */
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('Portföy')
       .addItem('Kurları Şimdi Güncelle', 'refreshMarketRatesNow')
       .addItem('Snapshot Al', 'portfolioHistory')
+      .addItem('Tablo Formüllerini Onar', 'repairSheetFormulas')
       .addItem('Tetikleyiciyi Kur', 'installTriggers')
       .addToUi();
   } catch (e) {}
 }
 
-/** Menüden çağrılır: canlı kurları çeker, formüllere dokunmadan statik hücreleri günceller. */
 function refreshMarketRatesNow() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   getLiveRatesWithFallback(ss, true, null);

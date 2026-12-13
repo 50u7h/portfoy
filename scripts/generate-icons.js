@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const OUT_DIR = path.join(__dirname, '..', 'assets');
+const OUT_DIR = path.join(__dirname, '..', 'public', 'assets');
 
 function crc32(buf) {
   let table = crc32.table;
