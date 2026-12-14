@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
 import type { CurrencyCode, CustodyItem, PortfolioData } from '../types/portfolio';
 import { formatMoney, formatQty } from '../lib/format';
+import { useModalAccessibility } from '../lib/useModalAccessibility';
 
 interface CustodyModalProps {
   institution: string | null;
@@ -25,14 +25,7 @@ export function CustodyModal({
   isPrivate,
   onClose
 }: CustodyModalProps) {
-  useEffect(() => {
-    if (!institution) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [institution, onClose]);
+  const dialogRef = useModalAccessibility<HTMLDivElement>(!!institution, onClose);
 
   if (!institution) return null;
 
@@ -126,11 +119,18 @@ export function CustodyModal({
       }}
       className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3"
     >
-      <div className="card w-full max-w-lg lg:max-w-xl p-5 space-y-4 max-h-[86vh] flex flex-col">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="custody-modal-title"
+        tabIndex={-1}
+        className="card w-full max-w-lg lg:max-w-xl p-5 space-y-4 max-h-[86vh] flex flex-col"
+      >
         <div className="flex justify-between items-start gap-3 border-b b-soft pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="t-primary font-bold text-base lg:text-lg">{target}</h3>
+              <h3 id="custody-modal-title" className="t-primary font-bold text-base lg:text-lg">{target}</h3>
               <span className="text-xs font-bold text-blue-500 bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded-lg">
                 %{sharePct}
               </span>

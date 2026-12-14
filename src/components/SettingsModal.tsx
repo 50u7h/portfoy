@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useModalAccessibility } from '../lib/useModalAccessibility';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -17,14 +17,7 @@ export function SettingsModal({
   onClearCache,
   onDisconnect
 }: SettingsModalProps) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const dialogRef = useModalAccessibility<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -35,9 +28,16 @@ export function SettingsModal({
       }}
       className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3"
     >
-      <div className="card w-full max-w-md p-5 space-y-4 max-h-[86vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+        tabIndex={-1}
+        className="card w-full max-w-md p-5 space-y-4 max-h-[86vh] overflow-y-auto"
+      >
         <div className="flex justify-between items-center">
-          <h3 className="t-primary font-bold text-base">Ayarlar</h3>
+          <h3 id="settings-modal-title" className="t-primary font-bold text-base">Ayarlar</h3>
           <button
             type="button"
             onClick={onClose}
@@ -60,7 +60,10 @@ export function SettingsModal({
           <p className="t-muted text-[11px] leading-relaxed pt-1 border-t b-soft">
             Şifreniz yalnızca bu tarayıcıda saklanır ve HTTPS üzerinden şifreli bağlantı ile POST
             gövdesinde Apps Script sunucunuza iletilir. Ortak kullanılan cihazlarda &quot;Bu cihazda
-            hatırla&quot; seçeneğini kapatın.
+            hatırla&quot; seçeneğini kapalı tutun. Portföy önbelleği bu tarayıcıda şifrelenmeden
+            saklanır, 24 saat sonra otomatik silinir; gizlilik düğmesi yalnızca ekrandaki tutarları
+            maskeler. Üstteki senkron bilgisi, fiyat sağlayıcılarının piyasa verisini ne zaman
+            güncellediğini göstermez.
           </p>
         </div>
 

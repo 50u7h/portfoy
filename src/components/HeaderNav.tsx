@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   Building2,
   ClipboardList,
@@ -6,6 +7,7 @@ import {
   EyeOff,
   Home,
   Moon,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Settings,
@@ -57,6 +59,8 @@ export function HeaderNav({
   onOpenTx,
   onSwitchTab
 }: HeaderNavProps) {
+  const mobileActionsRef = useRef<HTMLDetailsElement | null>(null);
+  const closeMobileActions = () => mobileActionsRef.current?.removeAttribute('open');
   const usdTxt = data
     ? '₺' + Number(data.ticker.usd).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
     : '--';
@@ -79,7 +83,7 @@ export function HeaderNav({
                   {currency}
                 </span>
                 <span
-                  title="Canlı Senkronizasyon"
+                  title="Uygulama senkronizasyonu; piyasa fiyatı kaynağının güncelliğini göstermez"
                   className={`w-2 h-2 rounded-full shrink-0 ${isFresh ? 'bg-emerald-500' : 'bg-amber-400'}`}
                 />
               </div>
@@ -109,10 +113,11 @@ export function HeaderNav({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 lg:gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-1 lg:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onToggleCurrency}
+              aria-label={`Para birimini değiştir; şu an ${currency}`}
               className="ctrl-btn h-8 lg:h-10 px-2 lg:px-3.5 rounded-xl text-[11px] lg:text-sm font-bold whitespace-nowrap transition"
             >
               ₺/$
@@ -123,6 +128,7 @@ export function HeaderNav({
               onClick={onToggleTheme}
               title="Gündüz / Gece Modu"
               aria-label="Gündüz / Gece Modu"
+              aria-pressed={isLight}
               className="ctrl-btn h-8 w-8 lg:h-10 lg:w-10 flex items-center justify-center rounded-xl transition"
             >
               {isLight ? (
@@ -137,6 +143,7 @@ export function HeaderNav({
               onClick={onTogglePrivacy}
               title="Tutarları Gizle/Göster"
               aria-label="Tutarları Gizle/Göster"
+              aria-pressed={isPrivate}
               className="ctrl-btn h-8 w-8 lg:h-10 lg:w-10 flex items-center justify-center rounded-xl transition"
             >
               {isPrivate ? (
@@ -175,6 +182,70 @@ export function HeaderNav({
               <span>İşlem</span>
             </button>
           </div>
+
+          <div className="lg:hidden flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleCurrency}
+              aria-label={`Para birimini değiştir; şu an ${currency}`}
+              className="ctrl-btn h-10 min-w-10 px-2 rounded-xl text-xs font-bold whitespace-nowrap"
+            >
+              ₺/$
+            </button>
+            <details ref={mobileActionsRef} className="relative">
+              <summary
+                aria-label="Diğer kontroller"
+                className="ctrl-btn h-10 w-10 list-none flex items-center justify-center rounded-xl cursor-pointer"
+              >
+                <MoreHorizontal className="w-5 h-5" />
+              </summary>
+              <div className="sub-box absolute right-0 top-full mt-2 w-52 rounded-xl p-1.5 shadow-xl z-50">
+                <button
+                  type="button"
+                  onClick={() => { onToggleTheme(); closeMobileActions(); }}
+                  aria-pressed={isLight}
+                  className="t-primary w-full min-h-10 rounded-lg px-3 flex items-center gap-2 text-sm text-left"
+                >
+                  {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                  {isLight ? 'Koyu tema' : 'Açık tema'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onTogglePrivacy(); closeMobileActions(); }}
+                  aria-pressed={isPrivate}
+                  className="t-primary w-full min-h-10 rounded-lg px-3 flex items-center gap-2 text-sm text-left"
+                >
+                  {isPrivate ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {isPrivate ? 'Tutarları göster' : 'Tutarları gizle'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onRefresh(); closeMobileActions(); }}
+                  disabled={isRefreshing}
+                  className="t-primary w-full min-h-10 rounded-lg px-3 flex items-center gap-2 text-sm text-left disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  Verileri yenile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { onOpenSettings(); closeMobileActions(); }}
+                  className="t-primary w-full min-h-10 rounded-lg px-3 flex items-center gap-2 text-sm text-left"
+                >
+                  <Settings className="w-4 h-4" />
+                  Ayarlar
+                </button>
+              </div>
+            </details>
+            <button
+              type="button"
+              onClick={onOpenTx}
+              className="h-10 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap inline-flex items-center gap-1"
+            >
+              <Plus className="w-4 h-4" />
+              <span>İşlem</span>
+            </button>
+          </div>
         </div>
 
         <div className="lg:hidden border-t b-soft px-3 py-1">
@@ -202,6 +273,7 @@ export function HeaderNav({
                   key={key}
                   type="button"
                   onClick={() => onSwitchTab(key)}
+                  aria-current={activeTab === key ? 'page' : undefined}
                   className={`${
                     activeTab === key ? 'tab-btn-active' : 't-muted hover:t-primary'
                   } py-2 px-7 rounded-lg transition text-center`}
@@ -215,7 +287,7 @@ export function HeaderNav({
       </header>
 
       <nav className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur px-1.5 pt-1.5">
-        <div className="grid grid-cols-5 gap-0.5 text-[10px] font-bold">
+        <div className="grid grid-cols-5 gap-0.5 text-[11px] font-bold">
           {TABS.map(({ key, label, Icon }) => (
             <button
               key={key}
@@ -223,7 +295,8 @@ export function HeaderNav({
               onClick={() => onSwitchTab(key)}
               className={`${
                 activeTab === key ? 'mob-nav-active' : 't-muted'
-              } flex flex-col items-center justify-center py-1 rounded-xl transition`}
+              } min-h-12 flex flex-col items-center justify-center py-1 rounded-xl transition`}
+              aria-current={activeTab === key ? 'page' : undefined}
             >
               <span className="mob-nav-pill px-3 py-1 rounded-full transition">
                 <Icon className="w-4 h-4" />

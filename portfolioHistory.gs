@@ -26,7 +26,6 @@ const TZ = 'Europe/Istanbul';
 const TX_BASE_COLS = 10;
 const TX_AUDIT_HEADERS = ['İşlem ID', 'Oluşturulma', 'Silinme'];
 const AUDIT_SHEET_NAME = 'İşlem Günlüğü';
-const MAX_TRANSACTIONS_IN_RESPONSE = 300;
 const MAX_HISTORY_ROWS_TO_READ = 20000;
 const MAX_HISTORY_POINTS = 1200;
 
@@ -97,14 +96,17 @@ function safeSheetText_(value, maxLen) {
 function parseInputDate_(value) {
   if (value instanceof Date && !isNaN(value.getTime())) return value;
   var s = String(value || '').trim();
-  if (!s) return null;
   var m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) {
-    // Öğlen 12:00: saat dilimi kaynaklı gün kaymalarını önler.
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+  if (!m) return null;
+  var year = Number(m[1]);
+  var month = Number(m[2]);
+  var day = Number(m[3]);
+  var check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return null;
   }
-  var d = new Date(s);
-  return isNaN(d.getTime()) ? null : d;
+  // Öğlen 12:00: saat dilimi kaynaklı gün kaymalarını önler.
+  return new Date(year, month - 1, day, 12, 0, 0);
 }
 
 function parseSheetDate_(value) {
@@ -256,6 +258,7 @@ function validateTransactionInput_(tx) {
   if (VALID_TX_TYPES.indexOf(type) === -1) throw new Error('INVALID_TX_TYPE');
 
   var isCash = (type === 'Nakit Girişi' || type === 'Nakit Çıkışı');
+  if (!isCash && assetClass === 'Nakit TL') throw new Error('INVALID_TX_TYPE');
   if (isCash) {
     assetClass = 'Nakit TL';
     code = 'TL';
@@ -274,10 +277,11 @@ function validateTransactionInput_(tx) {
   }
   if (isCash) unitPrice = 1;
 
-  var dateObj = parseInputDate_(tx.date) || new Date();
-  var minDate = new Date(2000, 0, 1);
-  var maxDate = new Date(Date.now() + 36 * 3600 * 1000);
-  if (dateObj < minDate || dateObj > maxDate) throw new Error('INVALID_DATE');
+  var dateObj = parseInputDate_(tx.date);
+  if (!dateObj) throw new Error('INVALID_DATE');
+  var inputDateKey = Utilities.formatDate(dateObj, TZ, 'yyyy-MM-dd');
+  var todayDateKey = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  if (inputDateKey < '2000-01-01' || inputDateKey > todayDateKey) throw new Error('INVALID_DATE');
 
   return {
     date: dateObj,
@@ -376,6 +380,60 @@ function findLastTxDataRow_(sheet) {
   return 1;
 }
 
+function validateTransactionBalances_(sheet, auditCols, tx, excludedRow, txId, createdAt) {
+  if (tx.type !== 'Satış' && !(excludedRow > 1)) return;
+  var lastDataRow = findLastTxDataRow_(sheet);
+  var width = Math.max(TX_BASE_COLS, auditCols.id, auditCols.created, auditCols.deleted);
+  var rows = lastDataRow >= 1 ? sheet.getRange(1, 1, lastDataRow, width).getValues() : [];
+  var beforeSales = analyzeTransactionsMeta(rows, auditCols).negativeSales;
+  var candidateRow = new Array(width).fill('');
+  candidateRow[0] = tx.date;
+  candidateRow[1] = tx.assetClass;
+  candidateRow[2] = tx.code;
+  candidateRow[3] = tx.name;
+  candidateRow[4] = tx.type;
+  candidateRow[5] = tx.qty;
+  candidateRow[6] = tx.unitPrice === null ? '-' : tx.unitPrice;
+  candidateRow[7] = tx.unitPrice === null ? '-' : Math.round(tx.qty * tx.unitPrice * 100) / 100;
+  candidateRow[8] = tx.institution;
+  candidateRow[9] = tx.notes;
+  candidateRow[auditCols.id - 1] = txId || '';
+  candidateRow[auditCols.created - 1] = createdAt || new Date();
+  candidateRow[auditCols.deleted - 1] = '';
+
+  if (excludedRow > 1) {
+    rows[excludedRow - 1] = candidateRow;
+  } else {
+    rows.push(candidateRow);
+  }
+
+  var afterSales = analyzeTransactionsMeta(rows, auditCols).negativeSales;
+  var saleIds = Object.keys(afterSales);
+  for (var i = 0; i < saleIds.length; i++) {
+    var saleId = saleIds[i];
+    if (!beforeSales[saleId] || afterSales[saleId].qty < beforeSales[saleId].qty - 0.0001) {
+      throw new Error('INSUFFICIENT_HOLDING');
+    }
+  }
+}
+
+function getNegativeHoldingWarnings_(negativeSales) {
+  var byAsset = {};
+  Object.keys(negativeSales || {}).forEach(function(id) {
+    var sale = negativeSales[id];
+    if (!byAsset[sale.assetKey] || Number(sale.qty) < Number(byAsset[sale.assetKey].qty)) {
+      byAsset[sale.assetKey] = sale;
+    }
+  });
+  return Object.keys(byAsset).map(function(key) {
+    var sale = byAsset[key];
+    var parts = key.split('||');
+    var date = parseSheetDate_(sale.date);
+    var dateLabel = date ? Utilities.formatDate(date, TZ, 'dd.MM.yyyy') : 'tarih bilinmiyor';
+    return parts[0] + ' ' + parts[1] + ': ' + dateLabel + ' tarihinde satış sonrası net miktar ' + sale.qty;
+  });
+}
+
 /**
  * İşlem ID'si eksik olan mevcut aktif satırlara kalıcı UUID atar.
  */
@@ -445,18 +503,17 @@ function appendAuditLog_(action, detail) {
  */
 function setupScriptProperties() {
   var props = PropertiesService.getScriptProperties();
-  var existing = props.getProperty('PF_API_TOKEN');
-  if (!existing) {
-    var initialToken = 'BURAYA_KENDI_API_TOKENINIZI_YAZIN';
-    if (initialToken && initialToken !== 'BURAYA_KENDI_API_TOKENINIZI_YAZIN') {
-      props.setProperty('PF_API_TOKEN', initialToken.trim());
-      Logger.log('PF_API_TOKEN başarıyla kasaya kaydedildi.');
-    } else {
-      Logger.log('UYARI: PF_API_TOKEN tanımlı değil. Lütfen initialToken alanına anahtarınızı girip tekrar çalıştırın.');
-    }
-  } else {
-    Logger.log('PF_API_TOKEN zaten tanımlı ve aktif.');
-  }
+  var ui = SpreadsheetApp.getUi();
+  var response = ui.prompt(
+    'Apps Script API token',
+    'En az 16 karakterli token değerini girin. Token proje özelliklerine kaydedilir; koda yazılmaz.',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (response.getSelectedButton() !== ui.Button.OK) return;
+  var token = String(response.getResponseText() || '').trim();
+  if (token.length < 16) throw new Error('INVALID_TOKEN');
+  props.setProperty('PF_API_TOKEN', token);
+  Logger.log('PF_API_TOKEN Script Properties alanına kaydedildi.');
 }
 
 function normalizeCustodyName(assetClass, code, rawInstitution) {
@@ -1139,6 +1196,7 @@ function analyzeTransactionsMeta(txValues, auditCols) {
   var custodyByCode = {};
   var assetMetaByClassCode = {};
   var cashByInst = {};
+  var negativeSales = {};
 
   if (!txValues || txValues.length < 2) {
     return {
@@ -1149,7 +1207,8 @@ function analyzeTransactionsMeta(txValues, auditCols) {
       custodyQtyByClassCode: custodyQtyByClassCode,
       custodyByCode: custodyByCode,
       assetMetaByClassCode: assetMetaByClassCode,
-      cashByInst: cashByInst
+      cashByInst: cashByInst,
+      negativeSales: negativeSales
     };
   }
 
@@ -1225,6 +1284,16 @@ function analyzeTransactionsMeta(txValues, auditCols) {
 
     var deltaQty = (type === 'Satış') ? -qty : qty;
     holdingsByKey[ccKey] = (holdingsByKey[ccKey] || 0) + deltaQty;
+    if (type === 'Satış' && holdingsByKey[ccKey] < -0.0001) {
+      var saleId = auditCols && r[auditCols.id - 1]
+        ? String(r[auditCols.id - 1])
+        : 'row-' + (item.idx + 1);
+      negativeSales[saleId] = {
+        assetKey: ccKey,
+        qty: holdingsByKey[ccKey],
+        date: r[0]
+      };
+    }
     if (!custodyQtyByClassCode[ccKey]) custodyQtyByClassCode[ccKey] = {};
     custodyQtyByClassCode[ccKey][inst] = (custodyQtyByClassCode[ccKey][inst] || 0) + deltaQty;
 
@@ -1244,7 +1313,8 @@ function analyzeTransactionsMeta(txValues, auditCols) {
     custodyQtyByClassCode: custodyQtyByClassCode,
     custodyByCode: custodyByCode,
     assetMetaByClassCode: assetMetaByClassCode,
-    cashByInst: cashByInst
+    cashByInst: cashByInst,
+    negativeSales: negativeSales
   };
 }
 
@@ -1302,6 +1372,7 @@ function getPortfolioData() {
   var txMeta = analyzeTransactionsMeta(txValsRaw, txAudit);
   var costMap = txMeta.costMap;
   var custodyByCode = txMeta.custodyByCode;
+  var transactionWarnings = getNegativeHoldingWarnings_(txMeta.negativeSales);
 
   // 1. Hedef Pay Oranlarını Dashboard'dan oku
   var targetPctByClass = {};
@@ -1641,7 +1712,6 @@ function getPortfolioData() {
       institution: normalizeCustodyName(tRow[1], tRow[2], tRow[8]),
       notes: tRow[9] || ''
     });
-    if (transactions.length >= MAX_TRANSACTIONS_IN_RESPONSE) break;
   }
 
   // 7. Tarihçe
@@ -1674,6 +1744,7 @@ function getPortfolioData() {
     gold: gold,
     cash: cash,
     transactions: transactions,
+    transactionWarnings: transactionWarnings,
     history: history,
     updatedAt: Utilities.formatDate(new Date(), 'Europe/Istanbul', 'dd.MM.yyyy HH:mm')
   };
@@ -1702,6 +1773,7 @@ function addTransaction(tx, clientId) {
     }
 
     var v = validateTransactionInput_(tx);
+    validateTransactionBalances_(sheet, auditCols, v, null, id, new Date());
     var unitPriceCell = v.unitPrice === null ? '-' : v.unitPrice;
     var totalCost = v.unitPrice === null ? '-' : Math.round(v.qty * v.unitPrice * 100) / 100;
 
@@ -1765,6 +1837,14 @@ function updateTransaction(rowNum, txId, tx) {
     if (current[auditCols.deleted - 1]) throw new Error('INVALID_ROW');
 
     var v = validateTransactionInput_(tx);
+    validateTransactionBalances_(
+      sheet,
+      auditCols,
+      v,
+      target,
+      current[auditCols.id - 1] || txId,
+      current[auditCols.created - 1]
+    );
     var unitPriceCell = v.unitPrice === null ? '-' : v.unitPrice;
     var totalCost = v.unitPrice === null ? '-' : Math.round(v.qty * v.unitPrice * 100) / 100;
 

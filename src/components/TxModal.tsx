@@ -7,7 +7,9 @@ import type {
   TransactionItem,
   TxType
 } from '../types/portfolio';
-import { formatMoney, formatQty } from '../lib/format';
+import { formatMoney, formatQty, toLocalDateInputValue } from '../lib/format';
+import { calculateAvailableQuantity } from '../lib/transactions';
+import { useModalAccessibility } from '../lib/useModalAccessibility';
 
 interface TxModalProps {
   isOpen: boolean;
@@ -46,10 +48,6 @@ function defaultInstFor(cls: AssetClass, code: string): string {
   return 'İş Bankası';
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function TxModal({
   isOpen,
   editingTx,
@@ -61,7 +59,7 @@ export function TxModal({
   onClose,
   onSubmit
 }: TxModalProps) {
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(toLocalDateInputValue());
   const [assetClass, setAssetClass] = useState<AssetClass>('Fon');
   const [code, setCode] = useState('');
   const [txType, setTxType] = useState<TxType>('Alış');
@@ -72,6 +70,7 @@ export function TxModal({
   const [customInst, setCustomInst] = useState('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
+  const dialogRef = useModalAccessibility<HTMLFormElement>(isOpen, onClose);
 
   const institutionOptions = useMemo(() => {
     const set = new Set<string>(DEFAULT_INSTITUTIONS);
@@ -100,7 +99,7 @@ export function TxModal({
       ].includes(editingTx.type)
         ? editingTx.type
         : 'Alış') as TxType;
-      setDate(editingTx.dateIso || todayIso());
+      setDate(editingTx.dateIso || toLocalDateInputValue());
       setAssetClass(cls);
       setCode(editingTx.code || '');
       setTxType(typ);
@@ -120,7 +119,7 @@ export function TxModal({
     }
 
     if (initialDraft) {
-      setDate(initialDraft.date || todayIso());
+      setDate(initialDraft.date || toLocalDateInputValue());
       setAssetClass(initialDraft.assetClass);
       setCode(initialDraft.code);
       setTxType(initialDraft.type);
@@ -138,7 +137,7 @@ export function TxModal({
       return;
     }
 
-    setDate(todayIso());
+    setDate(toLocalDateInputValue());
     setAssetClass('Fon');
     setCode('');
     setTxType('Alış');
@@ -149,15 +148,6 @@ export function TxModal({
     setCustomInst('');
     setNotes('');
   }, [isOpen, editingTx, initialDraft, institutionOptions]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
 
   const presets = useMemo(() => {
     const list: { code: string; name: string; price: string }[] = [];
@@ -194,13 +184,26 @@ export function TxModal({
     return null;
   }, [data, assetClass, code, cash]);
 
+  const availableQty = useMemo(
+    () =>
+      calculateAvailableQuantity(
+        existingHolding?.qty || 0,
+        data?.transactions || [],
+        assetClass,
+        code,
+        date,
+        editingTx
+      ),
+    [existingHolding, data?.transactions, assetClass, code, date, editingTx]
+  );
+
   if (!isOpen) return null;
 
   const usdRate = Number(data?.ticker?.usd) || 0;
   const qtyNum = Number(qtyStr) || 0;
   const priceNum = Number(priceStr) || 0;
   const totalTry = qtyNum > 0 ? qtyNum * (cash ? 1 : priceNum) : 0;
-  const isOversell = !cash && txType === 'Satış' && !!existingHolding && qtyNum > existingHolding.qty + 0.0001;
+  const isOversell = !cash && txType === 'Satış' && qtyNum > availableQty + 0.0001;
 
   function handleClassChange(nextCls: AssetClass) {
     setAssetClass(nextCls);
@@ -219,6 +222,10 @@ export function TxModal({
   }
 
   function handleTypeChange(nextType: TxType) {
+    if (assetClass === 'Nakit TL' && !isCashType(nextType)) {
+      setFormError('Nakit varlıklar için Nakit Girişi veya Nakit Çıkışı kullanın.');
+      return;
+    }
     setTxType(nextType);
     if (isCashType(nextType)) {
       setAssetClass('Nakit TL');
@@ -243,10 +250,15 @@ export function TxModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const cleanCode = code.trim().toUpperCase();
-    if (!cleanCode || qtyNum <= 0) {
+    if (!date || !cleanCode || qtyNum <= 0) {
       setFormError('Lütfen geçerli bir kod ve 0’dan büyük miktar girin.');
       return;
     }
+    if (isOversell) {
+      setFormError(`Seçilen işlem tarihindeki bakiye yetersiz. En fazla ${formatQty(availableQty, 2, false)} satabilirsiniz.`);
+      return;
+    }
+    setFormError('');
     const finalInst =
       institution === '__CUSTOM__' ? customInst.trim() || 'Fiziki/Diğer' : institution;
 
@@ -274,11 +286,16 @@ export function TxModal({
       className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-start lg:items-center justify-center p-3 pt-8 lg:pt-3"
     >
       <form
+        ref={dialogRef}
         onSubmit={handleSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tx-modal-title"
+        tabIndex={-1}
         className="card w-full max-w-md lg:max-w-lg p-5 space-y-3.5 max-h-[88vh] overflow-y-auto"
       >
         <div className="flex justify-between items-center">
-          <h3 className="t-primary font-bold text-base">
+          <h3 id="tx-modal-title" className="t-primary font-bold text-base">
             {editingTx ? 'İşlem Kaydını Düzenle' : 'Yeni İşlem / Bakiye Kaydı'}
           </h3>
           <button
@@ -293,18 +310,21 @@ export function TxModal({
 
         <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
           <div>
-            <label className="t-muted text-xs">Tarih</label>
+            <label htmlFor="tx-date" className="t-muted text-xs">Tarih</label>
             <input
+              id="tx-date"
               type="date"
               value={date}
-              max={todayIso()}
+              max={toLocalDateInputValue()}
+              required
               onChange={(e) => setDate(e.target.value)}
               className="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5"
             />
           </div>
           <div>
-            <label className="t-muted text-xs">Varlık Sınıfı</label>
+            <label htmlFor="tx-asset-class" className="t-muted text-xs">Varlık Sınıfı</label>
             <select
+              id="tx-asset-class"
               value={assetClass}
               onChange={(e) => handleClassChange(e.target.value as AssetClass)}
               className="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5"
@@ -317,8 +337,9 @@ export function TxModal({
           </div>
 
           <div className="col-span-2">
-            <label className="t-muted text-xs">Hızlı Varlık Seçimi</label>
+            <label htmlFor="tx-preset" className="t-muted text-xs">Hızlı Varlık Seçimi</label>
             <select
+              id="tx-preset"
               value=""
               onChange={(e) => handlePresetSelect(e.target.value)}
               className="ctrl-btn w-full mt-1 border-blue-500/40 rounded-lg px-2.5 py-2.5"
@@ -333,8 +354,9 @@ export function TxModal({
           </div>
 
           <div>
-            <label className="t-muted text-xs">Kod</label>
+            <label htmlFor="tx-code" className="t-muted text-xs">Kod</label>
             <input
+              id="tx-code"
               value={code}
               onChange={(e) => {
                 const val = e.target.value;
@@ -348,8 +370,9 @@ export function TxModal({
             />
           </div>
           <div>
-            <label className="t-muted text-xs">İşlem Türü</label>
+            <label htmlFor="tx-type" className="t-muted text-xs">İşlem Türü</label>
             <select
+              id="tx-type"
               value={txType}
               onChange={(e) => handleTypeChange(e.target.value as TxType)}
               className="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5"
@@ -381,8 +404,9 @@ export function TxModal({
           )}
 
           <div className="col-span-2">
-            <label className="t-muted text-xs">Varlık Adı</label>
+            <label htmlFor="tx-name" className="t-muted text-xs">Varlık Adı</label>
             <input
+              id="tx-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="QNB Portföy Para Piyasası Fonu"
@@ -391,8 +415,9 @@ export function TxModal({
           </div>
 
           <div>
-            <label className="t-muted text-xs">{cash ? 'Tutar (TL)' : 'Miktar / Lot'}</label>
+            <label htmlFor="tx-quantity" className="t-muted text-xs">{cash ? 'Tutar (TL)' : 'Miktar / Lot'}</label>
             <input
+              id="tx-quantity"
               type="number"
               step="any"
               value={qtyStr}
@@ -402,8 +427,9 @@ export function TxModal({
             />
           </div>
           <div>
-            <label className="t-muted text-xs">{cash ? 'Birim Fiyat' : 'Birim Maliyet (TL)'}</label>
+            <label htmlFor="tx-unit-price" className="t-muted text-xs">{cash ? 'Birim Fiyat' : 'Birim Maliyet (TL)'}</label>
             <input
+              id="tx-unit-price"
               type="number"
               step="any"
               disabled={cash}
@@ -423,16 +449,24 @@ export function TxModal({
                 </span>
               </div>
               {isOversell && (
-                <p className="text-[11px] font-semibold text-rose-400">
-                  Uyarı: Girilen satış miktarı mevcut bakiyenizden fazla!
+                <p className="text-[11px] font-semibold text-rose-400" role="alert">
+                  Seçilen tarihte en fazla {formatQty(availableQty, 2, false)} satılabilir.
                 </p>
               )}
             </div>
           )}
 
+          {txType === 'Mevcut Varlık' && priceNum <= 0 && (
+            <p className="col-span-2 t-muted text-[11px] leading-relaxed">
+              Maliyet bilinmiyorsa boş bırakabilirsiniz; ancak bu kaydın dış katkısı hesaplanamaz ve
+              dönem getiri dağılımı etkilenebilir.
+            </p>
+          )}
+
           <div>
-            <label className="t-muted text-xs">Saklama Yeri</label>
+            <label htmlFor="tx-institution" className="t-muted text-xs">Saklama Yeri</label>
             <select
+              id="tx-institution"
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               className="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5"
@@ -446,6 +480,7 @@ export function TxModal({
             </select>
             {institution === '__CUSTOM__' && (
               <input
+                aria-label="Yeni saklama yeri"
                 value={customInst}
                 onChange={(e) => setCustomInst(e.target.value)}
                 placeholder="Kurum adı"
@@ -454,8 +489,9 @@ export function TxModal({
             )}
           </div>
           <div>
-            <label className="t-muted text-xs">Not</label>
+            <label htmlFor="tx-notes" className="t-muted text-xs">Not</label>
             <input
+              id="tx-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Mobil giriş"
@@ -464,7 +500,7 @@ export function TxModal({
           </div>
         </div>
 
-        {formError && <p className="text-xs text-rose-400 text-center">{formError}</p>}
+        {formError && <p className="text-xs text-rose-400 text-center" role="alert" aria-live="polite">{formError}</p>}
 
         <button
           type="submit"

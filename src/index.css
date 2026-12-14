@@ -22,6 +22,7 @@
   --chart-grid: rgba(51, 65, 85, 0.25);
   --chart-tick: #94a3b8;
   --doughnut-border: #131c31;
+  --focus-ring: #60a5fa;
 }
 
 html.light {
@@ -40,6 +41,7 @@ html.light {
   --chart-grid: rgba(148, 163, 184, 0.28);
   --chart-tick: #64748b;
   --doughnut-border: #ffffff;
+  --focus-ring: #1d4ed8;
 }
 
 html {
@@ -115,6 +117,43 @@ body {
   border-color: #3b82f6;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+html.light .text-blue-500,
+html.light .text-blue-400,
+html.light .text-blue-500\/90 {
+  color: #1d4ed8;
+}
+
+html.light .text-emerald-500 {
+  color: #047857;
+}
+
+html.light .text-amber-500,
+html.light .text-amber-400 {
+  color: #92400e;
+}
+
+html.light .text-rose-500,
+html.light .text-rose-400 {
+  color: #be123c;
+}
+
+html.light .text-purple-500 {
+  color: #7e22ce;
+}
+
 .tab-btn-active {
   background: #2563eb;
   color: #ffffff !important;
@@ -149,4 +188,15 @@ body {
 }
 .toast-enter {
   animation: toastSlideIn 0.22s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

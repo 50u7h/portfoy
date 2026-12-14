@@ -11,7 +11,7 @@ interface LoginViewProps {
 export function LoginView({ initialUrl, errorMessage, onConnect }: LoginViewProps) {
   const [url, setUrl] = useState(initialUrl);
   const [token, setToken] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(false);
   const [localError, setLocalError] = useState('');
 
   const shownError = localError || errorMessage;

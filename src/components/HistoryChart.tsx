@@ -359,6 +359,7 @@ export function HistoryChart({
                 key={m.key}
                 type="button"
                 onClick={() => onModeChange(m.key)}
+                aria-pressed={chartMode === m.key}
                 className={`${
                   chartMode === m.key ? 'range-active' : 't-muted'
                 } px-2 sm:px-2.5 py-1 rounded-lg transition whitespace-nowrap`}
@@ -373,6 +374,7 @@ export function HistoryChart({
                 key={r.key}
                 type="button"
                 onClick={() => onRangeChange(r.key)}
+                aria-pressed={historyRange === r.key}
                 className={`${
                   historyRange === r.key ? 'range-active' : 't-muted'
                 } px-2 sm:px-2.5 py-1 rounded-lg transition`}
@@ -385,7 +387,7 @@ export function HistoryChart({
       </div>
 
       <div className="relative h-60 lg:h-64 w-full min-w-0 overflow-hidden">
-        <canvas ref={canvasRef} />
+        <canvas ref={canvasRef} role="img" aria-label="Seçilen döneme göre portföy gelişim grafiği" />
       </div>
 
       <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2.5 border-t b-soft text-center sm:text-left">

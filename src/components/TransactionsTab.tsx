@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Pencil } from 'lucide-react';
 import type { TransactionItem } from '../types/portfolio';
-import { csvCell } from '../lib/format';
+import { csvCell, toLocalDateInputValue } from '../lib/format';
 
 interface TransactionsTabProps {
   transactions: TransactionItem[];
@@ -80,9 +80,9 @@ export function TransactionsTab({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `portfoy-islemler-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `portfoy-islemler-${toLocalDateInputValue()}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   function renderDeleteBtn(t: TransactionItem, isDesktop: boolean) {
@@ -91,6 +91,8 @@ export function TransactionsTab({
     return (
       <button
         type="button"
+        aria-label={`${t.code} işlemini ${isArmed ? 'silme işlemini onayla' : 'sil'}`}
+        aria-pressed={isArmed}
         onClick={() => {
           if (isArmed) {
             setPendingDeleteKey(null);
@@ -101,8 +103,8 @@ export function TransactionsTab({
         }}
         className={
           isArmed
-            ? `text-xs font-bold bg-rose-600 text-white px-3 ${isDesktop ? 'py-1' : 'py-1.5'} rounded-lg shrink-0 transition animate-pulse`
-            : `text-xs text-rose-500 ${isDesktop ? 'hover:bg-rose-500/15 py-1' : 'py-1.5'} border border-rose-500/30 px-3 rounded-lg shrink-0 transition`
+            ? `min-h-10 text-xs font-bold bg-rose-600 text-white px-3 ${isDesktop ? 'py-1' : 'py-1.5'} rounded-lg shrink-0 transition animate-pulse`
+            : `min-h-10 text-xs text-rose-500 ${isDesktop ? 'hover:bg-rose-500/15 py-1' : 'py-1.5'} border border-rose-500/30 px-3 rounded-lg shrink-0 transition`
         }
       >
         {isArmed ? 'Onayla?' : 'Sil'}
@@ -140,25 +142,29 @@ export function TransactionsTab({
         </div>
 
         <div className="flex flex-col sm:flex-row justify-between gap-2.5">
-          <div className="inline-flex flex-wrap sub-box p-1 rounded-xl text-xs font-semibold gap-1">
+          <div role="group" aria-label="Varlık sınıfına göre filtrele" className="inline-flex flex-wrap sub-box p-1 rounded-xl text-xs font-semibold gap-1">
             {FILTER_OPTIONS.map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setClassFilter(f)}
+                aria-pressed={classFilter === f}
                 className={`${classFilter === f ? 'range-active' : 't-muted'} px-2.5 py-1.5 rounded-lg`}
               >
                 {f === 'ALL' ? 'Tümü' : f}
               </button>
             ))}
           </div>
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Kod, varlık adı veya saklama yeri ara..."
-            className="ctrl-btn rounded-xl px-3 py-2 text-xs sm:text-sm w-full sm:w-64 focus:outline-none focus:border-blue-500"
-          />
+          <label className="w-full sm:w-64">
+            <span className="sr-only">İşlem kayıtlarında ara</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Kod, ad veya kurum ara..."
+              className="ctrl-btn rounded-xl px-3 py-2 text-xs sm:text-sm w-full focus:outline-none focus:border-blue-500"
+            />
+          </label>
         </div>
 
         <div className="lg:hidden divide-y b-soft">
@@ -166,36 +172,50 @@ export function TransactionsTab({
             <p className="t-muted text-sm py-4 text-center">Eşleşen işlem kaydı bulunamadı.</p>
           ) : (
             filtered.map((t) => (
-              <div key={t.id || t.rowNum} className="py-3.5 flex justify-between items-center gap-3">
+              <article key={t.id || t.rowNum} className="py-3.5 flex justify-between items-start gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="t-primary font-bold text-sm">{t.code}</span>
                     <span className="sub-box t-secondary text-[11px] px-2 py-0.5 rounded">{t.type}</span>
-                    <span className="t-muted text-[11px]">{t.date}</span>
+                    <time dateTime={t.dateIso || undefined} className="t-muted text-[11px]">{t.date}</time>
                   </div>
-                  <div className="t-secondary text-xs truncate mt-1">
-                    {t.name} • {t.institution}
-                  </div>
-                  <div className="t-muted text-xs mt-0.5">
-                    Miktar: {isPrivate ? '•••' : t.qty}
-                    {t.unitPrice && t.unitPrice !== '-' && ` • Birim: ${isPrivate ? '•••' : t.unitPrice}`}
-                    {t.totalCost && t.totalCost !== '-' && ` • Toplam: ${isPrivate ? '•••' : t.totalCost}`}
-                    {t.notes ? ` • ${t.notes}` : ''}
-                  </div>
+                  <p className="t-secondary text-xs truncate mt-1" title={t.name}>
+                    {t.name} <span className="t-muted">• {t.institution}</span>
+                  </p>
+                  <dl className="grid grid-cols-3 gap-x-3 gap-y-1 mt-2">
+                    <div>
+                      <dt className="t-muted text-[10px]">Miktar</dt>
+                      <dd className="t-primary text-xs font-semibold tabular-nums">{isPrivate ? '•••' : t.qty}</dd>
+                    </div>
+                    <div>
+                      <dt className="t-muted text-[10px]">Birim</dt>
+                      <dd className="t-secondary text-xs tabular-nums">
+                        {isPrivate ? '•••' : t.unitPrice || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="t-muted text-[10px]">Toplam</dt>
+                      <dd className="t-primary text-xs font-semibold tabular-nums">
+                        {isPrivate ? '•••' : t.totalCost || '-'}
+                      </dd>
+                    </div>
+                  </dl>
+                  {t.notes && (
+                    <p className="t-muted text-[11px] mt-1.5 break-words">Not: {t.notes}</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => onOpenEdit(t)}
-                    title="Düzenle"
-                    aria-label="Düzenle"
-                    className="ctrl-btn p-1.5 rounded-lg"
+                    aria-label={`${t.code} işlemini düzenle`}
+                    className="ctrl-btn min-h-10 min-w-10 flex items-center justify-center rounded-lg"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   {renderDeleteBtn(t, false)}
-                </div>
               </div>
+              </article>
             ))
           )}
         </div>
@@ -250,8 +270,8 @@ export function TransactionsTab({
                         <button
                           type="button"
                           onClick={() => onOpenEdit(t)}
-                          title="Düzenle"
-                          className="ctrl-btn px-2 py-1 rounded-lg text-xs inline-flex items-center gap-1"
+                          aria-label={`${t.code} işlemini düzenle`}
+                          className="ctrl-btn min-h-10 min-w-10 px-2 py-1 rounded-lg text-xs inline-flex items-center justify-center gap-1"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>

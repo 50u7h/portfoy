@@ -61,6 +61,33 @@ test('token doğrulaması sabit zamanlı ve doğru çalışır', () => {
   assert.equal(context.verifyApiToken(''), false);
 });
 
+test('API token proje özelliğine kullanıcı penceresinden kaydedilir', () => {
+  const previousSpreadsheetApp = context.SpreadsheetApp;
+  const previousPropertiesService = context.PropertiesService;
+  let savedToken = '';
+  context.SpreadsheetApp = {
+    getUi: () => ({
+      ButtonSet: { OK_CANCEL: 'ok-cancel' },
+      prompt: () => ({
+        getSelectedButton: () => 'ok',
+        getResponseText: () => 'a-strong-test-token'
+      }),
+      Button: { OK: 'ok' }
+    })
+  };
+  context.PropertiesService = {
+    getScriptProperties: () => ({
+      setProperty: (key, value) => { if (key === 'PF_API_TOKEN') savedToken = value; }
+    })
+  };
+
+  context.setupScriptProperties();
+
+  assert.equal(savedToken, 'a-strong-test-token');
+  context.SpreadsheetApp = previousSpreadsheetApp;
+  context.PropertiesService = previousPropertiesService;
+});
+
 test('formül enjeksiyonu engellenir, sayılar korunur', () => {
   assert.equal(context.safeSheetText_('=SUM(A1:A2)'), "'=SUM(A1:A2)");
   assert.equal(context.safeSheetText_('+90'), "'+90");
@@ -80,6 +107,10 @@ test('işlem doğrulaması geçersiz sınıf/tür/miktarı reddeder', () => {
   assert.throws(() => context.validateTransactionInput_({ ...base, type: 'Transfer' }), /INVALID_TX_TYPE/);
   assert.throws(() => context.validateTransactionInput_({ ...base, qty: 0 }), /INVALID_QTY/);
   assert.throws(() => context.validateTransactionInput_({ ...base, date: '1990-01-01' }), /INVALID_DATE/);
+  assert.throws(() => context.validateTransactionInput_({ ...base, date: '' }), /INVALID_DATE/);
+  assert.throws(() => context.validateTransactionInput_({ ...base, date: '2026-02-30' }), /INVALID_DATE/);
+  assert.throws(() => context.validateTransactionInput_({ ...base, date: '09.12.2026' }), /INVALID_DATE/);
+  assert.throws(() => context.validateTransactionInput_({ ...base, assetClass: 'Nakit TL', type: 'Satış' }), /INVALID_TX_TYPE/);
 });
 
 test('nakit işlemleri TL varlığına zorlanır', () => {
@@ -276,6 +307,103 @@ test('işlem ekleme istemci kimliğiyle tekilleştirilir ve silme yumuşaktır',
   assert.ok(txSheet.getRange(3, cols.deleted, 1, 1).getValues()[0][0] instanceof Date);
   assert.equal(txSheet.getRange(3, cols.id, 1, 1).getDisplayValues()[0][0], 'client-456');
   assert.equal(txSheet.getLastRow(), 3, 'yumuşak silme satırı kaldırmamalı');
+});
+
+test('satış bakiyesi sunucuda doğrulanır ve güncellemede mevcut satır hariç tutulur', () => {
+  const header = [
+    'Tarih', 'Sınıf', 'Kod', 'Ad', 'Tür', 'Miktar', 'Birim', 'Toplam', 'Kurum', 'Not',
+    'İşlem ID', 'Oluşturulma', 'Silinme'
+  ];
+  const txSheet = createFakeSheet([
+    header,
+    ['2020-01-01', 'Fon', 'TTE', 'Test Fonu', 'Alış', 10, 2, 20, 'İş Bankası', '', 'buy-1', new Date('2020-01-01T10:00:00Z'), ''],
+    ['2020-01-02', 'Fon', 'TTE', 'Test Fonu', 'Satış', 4, 2, 8, 'İş Bankası', '', 'sale-1', new Date('2020-01-02T10:00:00Z'), '']
+  ]);
+  const ss = createFakeSpreadsheet({ 'İşlemler': txSheet });
+  context.SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush: () => {} };
+  context.LockService = {
+    getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
+  };
+  context.getPortfolioData = () => ({ totalValue: 1, transactions: [] });
+
+  const tx = {
+    date: context.Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyy-MM-dd'),
+    assetClass: 'Fon',
+    code: 'TTE',
+    name: 'Test Fonu',
+    type: 'Satış',
+    qty: 7,
+    unitPrice: 2,
+    institution: 'İş Bankası',
+    notes: ''
+  };
+  assert.throws(() => context.addTransaction(tx, 'sale-too-large'), /INSUFFICIENT_HOLDING/);
+  assert.equal(txSheet.getLastRow(), 3);
+
+  context.updateTransaction(3, 'sale-1', { ...tx, date: '2020-01-02', qty: 10 });
+  assert.equal(txSheet.getRange(3, 6, 1, 1).getValues()[0][0], 10);
+});
+
+test('negatif tarihsel pozisyonlar için düzeltme uyarısı üretilir', () => {
+  assert.equal(
+    JSON.stringify(context.getNegativeHoldingWarnings_({
+      'sale-1': { assetKey: 'fon||TTE', qty: -5, date: '2026-12-01' }
+    })),
+    JSON.stringify(['fon TTE: 01.12.2026 tarihinde satış sonrası net miktar -5'])
+  );
+});
+
+test('sonraki alışla kapanan tarihsel fazla satış yine uyarı üretir', () => {
+  const rows = [
+    ['Tarih', 'Sınıf', 'Kod', 'Ad', 'Tür', 'Miktar', 'Birim', 'Toplam', 'Kurum', 'Not', 'ID', 'Oluşturulma', 'Silinme'],
+    ['2020-01-01', 'Fon', 'TTE', 'Test Fonu', 'Alış', 5, 2, 10, 'İş Bankası', '', 'buy-1', new Date('2020-01-01T10:00:00Z'), ''],
+    ['2020-01-02', 'Fon', 'TTE', 'Test Fonu', 'Satış', 8, 2, 16, 'İş Bankası', '', 'sale-1', new Date('2020-01-02T10:00:00Z'), ''],
+    ['2020-01-03', 'Fon', 'TTE', 'Test Fonu', 'Alış', 5, 2, 10, 'İş Bankası', '', 'buy-2', new Date('2020-01-03T10:00:00Z'), '']
+  ];
+  const meta = context.analyzeTransactionsMeta(rows, { id: 11, created: 12, deleted: 13 });
+
+  assert.equal(meta.holdingsByKey['fon||TTE'], 2);
+  assert.deepEqual(
+    Array.from(context.getNegativeHoldingWarnings_(meta.negativeSales)),
+    ['fon TTE: 02.01.2020 tarihinde satış sonrası net miktar -3']
+  );
+});
+
+test('işlem güncellemesi yeni tarihsel negatif bakiye oluşturamaz ama eskisini iyileştirebilir', () => {
+  const header = [
+    'Tarih', 'Sınıf', 'Kod', 'Ad', 'Tür', 'Miktar', 'Birim', 'Toplam', 'Kurum', 'Not',
+    'İşlem ID', 'Oluşturulma', 'Silinme'
+  ];
+  const txSheet = createFakeSheet([
+    header,
+    ['2020-01-01', 'Fon', 'TTE', 'Test Fonu', 'Alış', 10, 2, 20, 'İş Bankası', '', 'buy-1', new Date('2020-01-01T10:00:00Z'), ''],
+    ['2020-01-02', 'Fon', 'TTE', 'Test Fonu', 'Satış', 8, 2, 16, 'İş Bankası', '', 'sale-1', new Date('2020-01-02T10:00:00Z'), '']
+  ]);
+  const cols = { id: 11, created: 12, deleted: 13 };
+  const updatedPurchase = {
+    date: '2020-01-01',
+    assetClass: 'Fon',
+    code: 'TTE',
+    name: 'Test Fonu',
+    type: 'Alış',
+    qty: 5,
+    unitPrice: 2,
+    institution: 'İş Bankası',
+    notes: ''
+  };
+  assert.throws(
+    () => context.validateTransactionBalances_(txSheet, cols, updatedPurchase, 2, 'buy-1', new Date('2020-01-01T10:00:00Z')),
+    /INSUFFICIENT_HOLDING/
+  );
+
+  const oldViolation = createFakeSheet([
+    header,
+    ['2020-01-01', 'Fon', 'TTE', 'Test Fonu', 'Alış', 5, 2, 10, 'İş Bankası', '', 'buy-1', new Date('2020-01-01T10:00:00Z'), ''],
+    ['2020-01-02', 'Fon', 'TTE', 'Test Fonu', 'Satış', 8, 2, 16, 'İş Bankası', '', 'sale-1', new Date('2020-01-02T10:00:00Z'), '']
+  ]);
+  assert.doesNotThrow(
+    () => context.validateTransactionBalances_(oldViolation, cols, { ...updatedPurchase, qty: 8 }, 2, 'buy-1', new Date('2020-01-01T10:00:00Z'))
+  );
 });
 
 test('API yalnızca POST kabul eder ve ok hata zarfı döner', () => {

@@ -6,9 +6,9 @@ import {
 } from './lib/analytics';
 import {
   apiErrorMessage,
-  CACHE_KEY,
   CACHE_TS_KEY,
   callApi,
+  clearCachedData,
   clearStoredToken,
   CURRENCY_KEY,
   loadCachedData,
@@ -135,7 +135,7 @@ export function App() {
       const seq = ++requestSeqRef.current;
       if (!silent) setIsRefreshing(true);
       try {
-        const res = await callApi<PortfolioData>(url, token, { action: 'get' }, handleUnauthorized);
+        const res = await callApi(url, token, { action: 'get' }, handleUnauthorized);
         if (seq !== requestSeqRef.current) return;
         const ts = persistCache(res);
         if (ts) {
@@ -221,6 +221,9 @@ export function App() {
   function handleToggleTheme() {
     const next = !isLight;
     document.documentElement.classList.toggle('light', next);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', next ? '#f1f5f9' : '#0b1120');
     localStorage.setItem(THEME_KEY, next ? 'light' : 'dark');
     setIsLight(next);
   }
@@ -254,7 +257,7 @@ export function App() {
     if (editing) {
       showToast('İşlem güncelleniyor...', 'info');
       try {
-        const res = await callApi<PortfolioData>(
+        const res = await callApi(
           scriptUrl,
           apiToken,
           {
@@ -317,7 +320,7 @@ export function App() {
     showToast('İşlem tabloya kaydediliyor...', 'info');
 
     try {
-      const res = await callApi<PortfolioData>(
+      const res = await callApi(
         scriptUrl,
         apiToken,
         { action: 'add', payload, clientId },
@@ -354,7 +357,7 @@ export function App() {
     showToast('Kayıt siliniyor...', 'info');
 
     try {
-      const res = await callApi<PortfolioData>(
+      const res = await callApi(
         scriptUrl,
         apiToken,
         { action: 'delete', id: tx.id, rowNum: tx.rowNum },
@@ -372,9 +375,11 @@ export function App() {
 
   function handleClearCache() {
     try {
-      localStorage.removeItem(CACHE_KEY);
-      localStorage.removeItem(CACHE_TS_KEY);
-    } catch (_) {}
+      clearCachedData();
+    } catch {
+      showToast('Yerel önbellek temizlenemedi', 'error');
+      return;
+    }
     setLastSyncTs(0);
     setFreshness(formatFreshness(0));
     showToast('Yerel önbellek temizlendi', 'success');
@@ -384,8 +389,7 @@ export function App() {
     clearStoredToken();
     try {
       localStorage.removeItem(URL_KEY);
-      localStorage.removeItem(CACHE_KEY);
-      localStorage.removeItem(CACHE_TS_KEY);
+      clearCachedData();
     } catch (_) {}
     setScriptUrl('');
     setApiToken('');
@@ -456,6 +460,25 @@ export function App() {
         </div>
       ) : (
         <main className="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-3.5 lg:pt-6 space-y-3.5 lg:space-y-6">
+          {!!appData.transactionWarnings?.length && (
+            <section role="alert" className="card border-rose-500/40 bg-rose-500/10 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-rose-500">
+                  Geçmiş işlem kayıtlarında negatif miktar var; bazı varlıkların toplamı eksik olabilir.
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchTab('history')}
+                  className="text-xs font-bold text-rose-500 underline underline-offset-2"
+                >
+                  Kayıtları incele
+                </button>
+              </div>
+              <ul className="mt-2 list-inside list-disc text-xs t-secondary">
+                {appData.transactionWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+              </ul>
+            </section>
+          )}
           {analysis && (
             <HeroSummary
               data={appData}

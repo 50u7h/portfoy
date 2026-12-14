@@ -3,6 +3,7 @@ import type { PortfolioData, UiPrefs } from '../types/portfolio';
 export const PREFS_KEY = 'pf_ui_prefs_v5';
 export const CACHE_KEY = 'pf_cached_data_v1';
 export const CACHE_TS_KEY = 'pf_cached_ts_v1';
+export const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const TOKEN_KEY = 'pf_api_token';
 export const TOKEN_PERSIST_KEY = 'pf_token_remember';
 export const URL_KEY = 'pf_script_url';
@@ -23,6 +24,149 @@ export class ApiError extends Error {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function hasNumbers(value: Record<string, unknown>, keys: string[]): boolean {
+  return keys.every((key) => isFiniteNumber(value[key]));
+}
+
+function hasStrings(value: Record<string, unknown>, keys: string[]): boolean {
+  return keys.every((key) => isString(value[key]));
+}
+
+function isNullableNumber(value: unknown): boolean {
+  return value === null || isFiniteNumber(value);
+}
+
+function isCustodyBreakdown(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (slice) =>
+        isRecord(slice) &&
+        hasStrings(slice, ['institution']) &&
+        hasNumbers(slice, ['qty', 'value'])
+    )
+  );
+}
+
+export function isPortfolioData(value: unknown): value is PortfolioData {
+  if (!isRecord(value) || !isRecord(value.ticker)) return false;
+  if (value.ok !== undefined && typeof value.ok !== 'boolean') return false;
+  if (!hasNumbers(value, ['totalValue']) || !hasNumbers(value.ticker, ['usd', 'eur', 'gram24'])) return false;
+  if (!hasStrings(value, ['updatedAt'])) return false;
+
+  if (
+    !Array.isArray(value.allocation) ||
+    !Array.isArray(value.custody) ||
+    !Array.isArray(value.funds) ||
+    !Array.isArray(value.fx) ||
+    !Array.isArray(value.gold) ||
+    !Array.isArray(value.cash) ||
+    !Array.isArray(value.transactions) ||
+    !Array.isArray(value.history)
+  ) {
+    return false;
+  }
+  const allocation = value.allocation;
+  const custody = value.custody;
+  const funds = value.funds;
+  const fx = value.fx;
+  const gold = value.gold;
+  const cash = value.cash;
+  const transactions = value.transactions;
+  const history = value.history;
+  if (value.institutions !== undefined && (!Array.isArray(value.institutions) || !value.institutions.every(isString))) {
+    return false;
+  }
+  if (
+    value.transactionWarnings !== undefined &&
+    (!Array.isArray(value.transactionWarnings) || !value.transactionWarnings.every(isString))
+  ) {
+    return false;
+  }
+
+  return (
+    allocation.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        hasStrings(item, ['name']) &&
+        hasNumbers(item, ['value', 'currentPct']) &&
+        isNullableNumber(item.targetPct)
+    ) &&
+    custody.every(
+      (item: unknown) =>
+        isRecord(item) && hasStrings(item, ['institution']) && hasNumbers(item, ['value', 'share'])
+    ) &&
+    funds.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        hasStrings(item, ['code', 'name', 'institution']) &&
+        hasNumbers(item, ['lots', 'avgCost', 'totalCost', 'price', 'marketValue', 'pnl', 'pnlPct']) &&
+        (item.custodyBreakdown === undefined || isCustodyBreakdown(item.custodyBreakdown))
+    ) &&
+    fx.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        hasStrings(item, ['code', 'name', 'institution']) &&
+        hasNumbers(item, ['amount', 'rate', 'value']) &&
+        ['avgCost', 'totalCost', 'pnl', 'pnlPct'].every((key) => isNullableNumber(item[key])) &&
+        (item.custodyBreakdown === undefined || isCustodyBreakdown(item.custodyBreakdown))
+    ) &&
+    gold.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        hasStrings(item, ['code', 'name', 'institution']) &&
+        hasNumbers(item, ['amount', 'price', 'value']) &&
+        ['avgCost', 'totalCost', 'pnl', 'pnlPct'].every((key) => isNullableNumber(item[key])) &&
+        (item.custodyBreakdown === undefined || isCustodyBreakdown(item.custodyBreakdown))
+    ) &&
+    cash.every(
+      (item: unknown) =>
+        isRecord(item) && hasStrings(item, ['institution']) && hasNumbers(item, ['amount'])
+    ) &&
+    transactions.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        hasStrings(item, [
+          'id',
+          'date',
+          'assetClass',
+          'code',
+          'name',
+          'type',
+          'qty',
+          'unitPrice',
+          'totalCost',
+          'institution',
+          'notes'
+        ]) &&
+        hasNumbers(item, ['rowNum', 'qtyNum', 'unitPriceNum', 'totalCostNum']) &&
+        (item.dateIso === undefined || isString(item.dateIso)) &&
+        (item.createdAt === undefined || isString(item.createdAt))
+    ) &&
+    history.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        hasStrings(item, ['date']) &&
+        hasNumbers(item, ['total', 'gold', 'funds', 'fx', 'cash', 'netCashFlow', 'organicReturn']) &&
+        (item.usdRate === undefined || isFiniteNumber(item.usdRate)) &&
+        (item.fundMap === null ||
+          (isRecord(item.fundMap) && Object.values(item.fundMap).every(isFiniteNumber)))
+    )
+  );
+}
+
 export function apiErrorMessage(err: unknown): string {
   if (!err || typeof err !== 'object') return 'Bilinmeyen bir hata oluştu.';
   const e = err as { code?: string; message?: string };
@@ -33,6 +177,7 @@ export function apiErrorMessage(err: unknown): string {
   if (code === 'INVALID_RESPONSE') return 'Sunucudan geçersiz bir yanıt geldi. Apps Script dağıtımını kontrol edin.';
   if (code === 'INVALID_ASSET_CLASS' || code === 'INVALID_TX_TYPE') return 'Varlık sınıfı veya işlem türü geçersiz.';
   if (code === 'INVALID_QTY') return 'Miktar 0’dan büyük ve geçerli olmalı.';
+  if (code === 'INSUFFICIENT_HOLDING') return 'Satış miktarı mevcut varlık bakiyesini aşıyor.';
   if (code === 'INVALID_UNIT_PRICE') return 'Birim fiyat geçersiz.';
   if (code === 'INVALID_DATE') return 'Tarih geçersiz.';
   if (code === 'MISSING_CODE') return 'Varlık kodu zorunlu.';
@@ -100,8 +245,25 @@ export function loadUiPrefs(): UiPrefs {
     selectedFundPeriod: 'total'
   };
   try {
-    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
-    return { ...defaults, ...raw };
+    const raw: unknown = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+    if (!isRecord(raw)) return defaults;
+    return {
+      currentRange: ['1W', '1M', '1Y', 'ALL'].includes(String(raw.currentRange))
+        ? (raw.currentRange as UiPrefs['currentRange'])
+        : defaults.currentRange,
+      chartMode: ['total', 'organic', 'stacked', 'lines'].includes(String(raw.chartMode))
+        ? (raw.chartMode as UiPrefs['chartMode'])
+        : defaults.chartMode,
+      fundSortBy: ['value', 'pnlPct', 'pnl'].includes(String(raw.fundSortBy))
+        ? (raw.fundSortBy as UiPrefs['fundSortBy'])
+        : defaults.fundSortBy,
+      assetSortBy: ['value', 'pnlPct', 'pnl'].includes(String(raw.assetSortBy))
+        ? (raw.assetSortBy as UiPrefs['assetSortBy'])
+        : defaults.assetSortBy,
+      selectedFundPeriod: ['daily', 'weekly', 'monthly', 'total'].includes(String(raw.selectedFundPeriod))
+        ? (raw.selectedFundPeriod as UiPrefs['selectedFundPeriod'])
+        : defaults.selectedFundPeriod
+    };
   } catch (_) {
     return defaults;
   }
@@ -114,7 +276,7 @@ export function saveUiPrefs(prefs: UiPrefs): void {
 }
 
 export function persistCache(data: PortfolioData): number | null {
-  if (!data || typeof data !== 'object' || typeof data.totalValue !== 'number') return null;
+  if (!isPortfolioData(data)) return null;
   try {
     const ts = Date.now();
     localStorage.setItem(CACHE_KEY, JSON.stringify(data));
@@ -129,19 +291,39 @@ export function loadCachedData(): PortfolioData | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const data = JSON.parse(raw) as PortfolioData;
-    return data && typeof data.totalValue === 'number' ? data : null;
+    const cachedAt = Number(localStorage.getItem(CACHE_TS_KEY));
+    if (!Number.isFinite(cachedAt) || cachedAt <= 0 || Date.now() - cachedAt > CACHE_TTL_MS || cachedAt > Date.now()) {
+      clearCachedData();
+      return null;
+    }
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      clearCachedData();
+      return null;
+    }
+    if (!isPortfolioData(data)) {
+      clearCachedData();
+      return null;
+    }
+    return data;
   } catch (_) {
     return null;
   }
 }
 
-export async function callApi<T = PortfolioData>(
+export function clearCachedData(): void {
+  localStorage.removeItem(CACHE_KEY);
+  localStorage.removeItem(CACHE_TS_KEY);
+}
+
+export async function callApi(
   scriptUrl: string,
   apiToken: string,
   paramsObj: Record<string, unknown>,
   onUnauthorized?: () => void
-): Promise<T> {
+): Promise<PortfolioData> {
   if (!scriptUrl || !apiToken) {
     throw new ApiError('NOT_CONFIGURED', 'Bağlantı bilgileri eksik.');
   }
@@ -172,21 +354,22 @@ export async function callApi<T = PortfolioData>(
 
   if (!resp.ok) throw new ApiError(`HTTP_${resp.status}`, `HTTP ${resp.status}`);
 
-  let data: T & { ok?: boolean; error?: string; code?: string; message?: string };
+  let data: unknown;
   try {
     data = await resp.json();
   } catch (err) {
     throw new ApiError('INVALID_RESPONSE', 'Yanıt JSON değil.', err);
   }
 
-  if (data && (data.ok === false || data.error)) {
-    const code = data.code || data.error || 'API_ERROR';
+  if (isRecord(data) && (data.ok === false || data.error)) {
+    const code = String(data.code || data.error || 'API_ERROR');
     if (code === 'UNAUTHORIZED') {
       clearStoredToken();
       onUnauthorized?.();
     }
-    throw new ApiError(code, data.message || data.error || 'API hatası');
+    throw new ApiError(code, String(data.message || data.error || 'API hatası'));
   }
 
+  if (!isPortfolioData(data)) throw new ApiError('INVALID_RESPONSE', 'Sunucu yanıtı beklenen portföy biçiminde değil.');
   return data;
 }

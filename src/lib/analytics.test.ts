@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCleanHistorySeries,
+  computeAttributionItems,
   computeCustodyFromAssets,
   computeOrganicSeriesTry,
   computePeriodAnalysis,
   convertPointToCurrency
 } from './analytics';
-import { csvCell, formatMoney, formatSignedPct } from './format';
+import { csvCell, formatMoney, formatSignedPct, toLocalDateInputValue } from './format';
 import type { PortfolioData } from '../types/portfolio';
 
 const sampleData: PortfolioData = {
@@ -103,6 +104,86 @@ describe('frontend analytics & formatting', () => {
     expect(analysis.baselines.total.diffTry).toBe(15000);
   });
 
+  it('attributes existing non-cash assets once and reconciles class contributions', () => {
+    const data: PortfolioData = {
+      ...sampleData,
+      totalValue: 145000,
+      allocation: [
+        { name: 'Fon', value: 60000, currentPct: 60000 / 145000, targetPct: null },
+        { name: 'Altın', value: 75000, currentPct: 75000 / 145000, targetPct: null },
+        { name: 'Döviz', value: 10000, currentPct: 10000 / 145000, targetPct: null }
+      ]
+    };
+    const basePt = {
+      dt: new Date(2026, 11, 1),
+      label: '01.12',
+      total: 100000,
+      usdRate: 50,
+      gold: 30000,
+      funds: 60000,
+      fx: 10000,
+      cash: 0,
+      netCashFlow: 0,
+      organicReturn: 0,
+      fundMap: null
+    };
+    const baseline = {
+      label: 'Günlük',
+      sub: 'bugün',
+      pt: basePt,
+      netFlow: 40000,
+      classFlows: { funds: 0, gold: 40000, fx: 0, cash: 0 },
+      diffTry: 5000,
+      baseTry: 100000
+    };
+    const analysis = {
+      baseDate: basePt.dt,
+      baseShortLabel: '01.12',
+      baseFullLabel: '01.12.2026',
+      baselines: {
+        daily: baseline,
+        weekly: baseline,
+        monthly: baseline,
+        total: baseline
+      }
+    };
+
+    const items = computeAttributionItems(data, analysis, 'daily');
+    expect(items.find((item) => item.name === 'Altın')?.diff).toBe(5000);
+    expect(items.find((item) => item.name === 'Nakit TL')?.diff).toBe(0);
+    expect(items.reduce((sum, item) => sum + item.diff, 0)).toBe(baseline.diffTry);
+
+    const newGoldData: PortfolioData = {
+      ...data,
+      totalValue: 1500,
+      allocation: [
+        { name: 'Fon', value: 1000, currentPct: 1000 / 1500, targetPct: null },
+        { name: 'Altın', value: 500, currentPct: 500 / 1500, targetPct: null }
+      ]
+    };
+    const zeroBase = { ...basePt, total: 1000, funds: 1000, gold: 0, fx: 0, cash: 0 };
+    const newAssetBaseline = {
+      ...baseline,
+      pt: zeroBase,
+      netFlow: 500,
+      classFlows: { funds: 0, gold: 500, fx: 0, cash: 0 },
+      diffTry: 0,
+      baseTry: 1000
+    };
+    const newAssetAnalysis = {
+      ...analysis,
+      baselines: {
+        daily: newAssetBaseline,
+        weekly: newAssetBaseline,
+        monthly: newAssetBaseline,
+        total: newAssetBaseline
+      }
+    };
+    const newAssetItems = computeAttributionItems(newGoldData, newAssetAnalysis, 'daily');
+    expect(newAssetItems.reduce((sum, item) => sum + item.diff, 0)).toBe(0);
+    expect(newAssetItems.find((item) => item.name === 'Altın')?.diff).toBe(0);
+  });
+
   it('reconciles cash flows from transactions and ignores internal asset buys/sells', () => {
     const txData: PortfolioData = {
       ...sampleData,
@@ -191,5 +272,9 @@ describe('frontend analytics & formatting', () => {
     expect(formatMoney(1234.5, 'TRY', 50, true)).toBe('••••••');
     expect(formatSignedPct(0.1234)).toBe('+%12,34');
     expect(csvCell('=CMD()')).toBe('"\'=CMD()"');
+  });
+
+  it('formats date inputs using the local calendar day', () => {
+    expect(toLocalDateInputValue(new Date(2026, 11, 14, 23, 30))).toBe('2026-12-14');
   });
 });

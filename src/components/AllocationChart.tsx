@@ -96,7 +96,7 @@ export function AllocationChart({
       <h2 className="t-primary text-base font-bold mb-3">Varlık Dağılımı</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4 items-center my-auto">
         <div className="h-56 lg:h-64 flex items-center justify-center">
-          <canvas ref={canvasRef} />
+          <canvas ref={canvasRef} role="img" aria-label="Portföy varlık dağılımı grafiği" />
         </div>
         <div className="space-y-2.5">
           {allocation.map((a, idx) => {

@@ -79,6 +79,14 @@ export function formatShortDate(dt: Date): string {
   return String(dt.getDate()).padStart(2, '0') + '.' + String(dt.getMonth() + 1).padStart(2, '0');
 }
 
+export function toLocalDateInputValue(date = new Date()): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')
+  ].join('-');
+}
+
 export function csvCell(value: unknown): string {
   let s = String(value ?? '');
   if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(?:[.,]\d+)?$/.test(s)) {

@@ -148,6 +148,7 @@ export interface PortfolioData {
   gold: GoldItem[];
   cash: CashItem[];
   transactions: TransactionItem[];
+  transactionWarnings?: string[];
   history: RawHistoryPoint[];
   updatedAt: string;
 }

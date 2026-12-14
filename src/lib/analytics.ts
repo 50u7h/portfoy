@@ -363,7 +363,7 @@ export function computeAttributionItems(
       (s, x) => s + (x.pnl !== null && x.pnl !== undefined ? Number(x.pnl) : 0),
       0
     );
-    const goldBase = basePt.gold || cur.gold;
+    const goldBase = basePt.gold;
     const goldDiff = cur.gold - goldBase;
 
     return [
@@ -399,11 +399,11 @@ export function computeAttributionItems(
   }
 
   const cf = info.classFlows || { funds: 0, gold: 0, fx: 0, cash: 0 };
-  const cashFlow = Math.abs(cf.cash) > 0.001 ? cf.cash : info.netFlow;
-  const cashOrganicDiff = cur.cash - (basePt.cash || cur.cash) - cashFlow;
-  const fundsDiff = cur.funds - (basePt.funds || cur.funds) - cf.funds;
-  const goldDiff = cur.gold - (basePt.gold || cur.gold) - cf.gold;
-  const fxDiff = cur.fx - (basePt.fx || cur.fx) - cf.fx;
+  const cashFlow = info.netFlow - cf.funds - cf.gold - cf.fx;
+  const cashOrganicDiff = cur.cash - basePt.cash - cashFlow;
+  const fundsDiff = cur.funds - basePt.funds - cf.funds;
+  const goldDiff = cur.gold - basePt.gold - cf.gold;
+  const fxDiff = cur.fx - basePt.fx - cf.fx;
 
   return [
     {

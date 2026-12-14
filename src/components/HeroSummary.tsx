@@ -124,6 +124,7 @@ export function HeroSummary({
                   key={key}
                   type="button"
                   onClick={() => onSelectPeriod(key)}
+                  aria-pressed={selectedPeriod === key}
                   className={`text-left sub-box rounded-xl p-2.5 lg:p-3.5 min-w-0 cursor-pointer transition ${
                     selectedPeriod === key ? 'period-box-active' : 'hover:border-blue-500/50'
                   }`}
