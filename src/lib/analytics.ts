@@ -53,6 +53,39 @@ export function getCurrentClassTotals(data: PortfolioData): ClassTotals {
   return res;
 }
 
+function getTxExternalFlowAmount(t: TransactionItem): number {
+  const type = String(t.type || '').trim();
+  const amount = Number(t.totalCostNum) || Number(t.qtyNum) * Number(t.unitPriceNum) || 0;
+  if (amount <= 0) return 0;
+
+  // Sadece portföy dışından giren/çıkan nakit veya ilk kez eklenen mevcut varlık
+  // net dış nakit akışı sayılır; portföy içi Alış/Satış dönüşümleri net 0'dır.
+  if (type === 'Nakit Girişi' || type === 'Mevcut Varlık') return amount;
+  if (type === 'Nakit Çıkışı') return -amount;
+  return 0;
+}
+
+export function computeTransactionExternalFlow(
+  transactions: TransactionItem[],
+  startExclusive: Date,
+  endInclusive?: Date | null
+): number {
+  const startMs = startExclusive.getTime();
+  const endMs = endInclusive ? endInclusive.getTime() : Number.POSITIVE_INFINITY;
+
+  return (transactions || []).reduce((sum, t) => {
+    const delta = getTxExternalFlowAmount(t);
+    if (delta === 0) return sum;
+    const when = parseTxTime(t.createdAt, t.date);
+    if (!when) return sum;
+    const ms = when.getTime();
+    if (ms > startMs && ms <= endMs) {
+      return sum + delta;
+    }
+    return sum;
+  }, 0);
+}
+
 export function buildCleanHistorySeries(data: PortfolioData, now = new Date()): CleanHistoryPoint[] {
   const curClasses = getCurrentClassTotals(data);
   const currentUsd = Number(data.ticker?.usd) || 0;
@@ -116,6 +149,18 @@ export function buildCleanHistorySeries(data: PortfolioData, now = new Date()): 
     }
   }
 
+  const txs = data.transactions || [];
+  if (txs.length > 0 && series.length > 1) {
+    for (let i = 1; i < series.length; i++) {
+      const prev = series[i - 1];
+      const curr = series[i];
+      const isLast = i === series.length - 1;
+      const flow = computeTransactionExternalFlow(txs, prev.dt, isLast ? null : curr.dt);
+      curr.netCashFlow = flow;
+      curr.organicReturn = curr.total - prev.total - flow;
+    }
+  }
+
   return series;
 }
 
@@ -144,12 +189,12 @@ export function computePeriodClassFlows(transactions: TransactionItem[], baseDt:
     const key: keyof ClassTotals | null = cls.includes('fon')
       ? 'funds'
       : cls.includes('altın') || cls.includes('altin')
-        ? 'gold'
-        : cls.includes('döviz') || cls.includes('doviz')
-          ? 'fx'
-          : cls.includes('nakit')
-            ? 'cash'
-            : null;
+      ? 'gold'
+      : cls.includes('döviz') || cls.includes('doviz')
+      ? 'fx'
+      : cls.includes('nakit')
+      ? 'cash'
+      : null;
     if (!key) return;
 
     if (type === 'Alış' || type === 'Mevcut Varlık') {
@@ -217,9 +262,16 @@ export function computePeriodAnalysis(
   const monthlyBasePt = monthlyCandidates.length > 0 ? monthlyCandidates[0] : firstBasePoint;
 
   const txs = data.transactions || [];
-  const dailyFlow = computePeriodNetCashFlow(series, dailyBasePt.dt);
-  const weeklyFlow = computePeriodNetCashFlow(series, weeklyBasePt.dt);
-  const monthlyFlow = computePeriodNetCashFlow(series, monthlyBasePt.dt);
+  const hasTxs = txs.length > 0;
+  const dailyFlow = hasTxs
+    ? computeTransactionExternalFlow(txs, dailyBasePt.dt)
+    : computePeriodNetCashFlow(series, dailyBasePt.dt);
+  const weeklyFlow = hasTxs
+    ? computeTransactionExternalFlow(txs, weeklyBasePt.dt)
+    : computePeriodNetCashFlow(series, weeklyBasePt.dt);
+  const monthlyFlow = hasTxs
+    ? computeTransactionExternalFlow(txs, monthlyBasePt.dt)
+    : computePeriodNetCashFlow(series, monthlyBasePt.dt);
 
   const dailyClassFlows = computePeriodClassFlows(txs, dailyBasePt.dt);
   const weeklyClassFlows = computePeriodClassFlows(txs, weeklyBasePt.dt);
