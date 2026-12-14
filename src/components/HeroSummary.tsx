@@ -58,9 +58,11 @@ export function HeroSummary({
   return (
     <>
       {activeTab !== 'overview' && (
-        <div
+        <button
+          type="button"
           onClick={() => onSwitchTab('overview')}
-          className="lg:hidden card hero-card px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition"
+          aria-label="Genel bakışa dön"
+          className="lg:hidden card hero-card w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition"
         >
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -79,7 +81,7 @@ export function HeroSummary({
               {formatSignedMoney(daily.diffTry, currency, usdRate, isPrivate)}
             </div>
           </div>
-        </div>
+        </button>
       )}
 
       <div

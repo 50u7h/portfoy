@@ -106,6 +106,7 @@ export function App() {
 
   const requestSeqRef = useRef(0);
   const pendingTxRef = useRef<{ key: string; clientId: string } | null>(null);
+  const mainContentRef = useRef<HTMLElement | null>(null);
 
   const showToast = useCallback((message: string, type: ToastItem['type'] = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -130,7 +131,7 @@ export function App() {
   }, []);
 
   const fetchPortfolio = useCallback(
-    async (url: string, token: string, silent = false) => {
+    async (url: string, token: string, silent = false, keepLoginOnError = false) => {
       if (!url || !token) return;
       const seq = ++requestSeqRef.current;
       if (!silent) setIsRefreshing(true);
@@ -149,7 +150,7 @@ export function App() {
       } catch (e) {
         const err = e as { code?: string };
         if (err.code !== 'UNAUTHORIZED') {
-          if (!appData) {
+          if (!appData || keepLoginOnError) {
             setLoginError(apiErrorMessage(e));
             setShowLogin(true);
           } else if (!silent) {
@@ -214,8 +215,7 @@ export function App() {
     setScriptUrl(url);
     setApiToken(token);
     setLoginError('');
-    setShowLogin(false);
-    fetchPortfolio(url, token, false);
+    fetchPortfolio(url, token, false, true);
   }
 
   function handleToggleTheme() {
@@ -247,13 +247,12 @@ export function App() {
   function handleSwitchTab(tab: TabKey) {
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.requestAnimationFrame(() => mainContentRef.current?.focus({ preventScroll: true }));
   }
 
   async function handleTxSubmit(payload: TransactionInput, editing: TransactionItem | null) {
     if (!scriptUrl || !apiToken) return;
     setIsSubmittingTx(true);
-    setTxModalOpen(false);
-
     if (editing) {
       showToast('İşlem güncelleniyor...', 'info');
       try {
@@ -273,14 +272,12 @@ export function App() {
         setAppData(res);
         setEditingTx(null);
         setTxDraft(null);
+        setTxModalOpen(false);
         showToast('İşlem kaydı güncellendi', 'success');
       } catch (e) {
         showToast(apiErrorMessage(e), 'error');
         const err = e as { code?: string };
-        if (err.code !== 'UNAUTHORIZED') {
-          setTxDraft(payload);
-          setTxModalOpen(true);
-        }
+        if (err.code === 'UNAUTHORIZED') setTxModalOpen(false);
       } finally {
         setIsSubmittingTx(false);
       }
@@ -331,15 +328,13 @@ export function App() {
       if (ts) setLastSyncTs(ts);
       setAppData(res);
       setTxDraft(null);
+      setTxModalOpen(false);
       showToast('İşlem başarıyla kaydedildi', 'success');
     } catch (e) {
       if (backup) setAppData(backup);
       showToast(apiErrorMessage(e), 'error');
       const err = e as { code?: string };
-      if (err.code !== 'UNAUTHORIZED') {
-        setTxDraft(payload);
-        setTxModalOpen(true);
-      }
+      if (err.code === 'UNAUTHORIZED') setTxModalOpen(false);
     } finally {
       setIsSubmittingTx(false);
     }
@@ -405,10 +400,17 @@ export function App() {
 
   return (
     <>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only fixed left-3 top-3 z-[60] rounded-lg bg-blue-600 px-4 py-3 font-bold text-white"
+      >
+        Ana içeriğe geç
+      </a>
       {showLogin && (
         <LoginView
           initialUrl={scriptUrl}
           errorMessage={loginError}
+          isConnecting={isRefreshing}
           onConnect={handleConnect}
         />
       )}
@@ -438,7 +440,15 @@ export function App() {
       />
 
       {!appData ? (
-        <div className="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-4 lg:pt-6 space-y-4">
+        <main
+          ref={mainContentRef}
+          id="main-content"
+          tabIndex={-1}
+          aria-label="Portföy içeriği yükleniyor"
+          aria-busy="true"
+          className="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-6 lg:pt-6 space-y-4"
+        >
+          <p className="sr-only" role="status">Portföy verileri yükleniyor.</p>
           <div className="card p-5 space-y-3">
             <div className="skeleton h-4 w-36" />
             <div className="skeleton h-10 w-64" />
@@ -457,9 +467,15 @@ export function App() {
               <div className="skeleton h-64 w-full" />
             </div>
           </div>
-        </div>
+        </main>
       ) : (
-        <main className="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-3.5 lg:pt-6 space-y-3.5 lg:space-y-6">
+        <main
+          ref={mainContentRef}
+          id="main-content"
+          tabIndex={-1}
+          aria-label="Portföy içeriği"
+          className="w-full max-w-[1720px] mx-auto px-3.5 lg:px-8 pt-3.5 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-6 lg:pt-6 space-y-3.5 lg:space-y-6"
+        >
           {!!appData.transactionWarnings?.length && (
             <section role="alert" className="card border-rose-500/40 bg-rose-500/10 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

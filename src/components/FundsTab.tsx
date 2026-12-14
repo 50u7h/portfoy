@@ -114,7 +114,7 @@ export function FundsTab({
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t b-soft">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="t-muted text-xs font-medium">Dönem:</span>
-            <div className="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+            <div role="group" aria-label="Fon getiri dönemi" className="inline-flex flex-wrap sub-box p-1 rounded-xl text-xs font-bold gap-1">
               {(['daily', 'weekly', 'monthly', 'total'] as PeriodKey[]).map((p) => (
                 <button
                   key={p}
@@ -122,7 +122,7 @@ export function FundsTab({
                   onClick={() => onSelectPeriod(p)}
                   className={`${
                     selectedPeriod === p ? 'range-active' : 't-muted'
-                  } px-2.5 py-1 rounded-lg transition`}
+                  } min-h-11 px-2.5 py-1 rounded-lg transition`}
                 >
                   {p === 'daily' ? 'Günlük' : p === 'weekly' ? 'Haftalık' : p === 'monthly' ? 'Aylık' : 'Toplam'}
                 </button>
@@ -132,12 +132,12 @@ export function FundsTab({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="t-muted text-xs font-medium">Sırala:</span>
-            <div className="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+            <div role="group" aria-label="Fon sıralama ölçütü" className="inline-flex flex-wrap sub-box p-1 rounded-xl text-xs font-bold gap-1">
               {(
                 [
-                  { k: 'value', label: 'Tutar (₺)' },
+                  { k: 'value', label: `Tutar (${currency === 'USD' ? '$' : '₺'})` },
                   { k: 'pnlPct', label: 'Getiri (%)' },
-                  { k: 'pnl', label: 'Net Kâr (₺)' }
+                  { k: 'pnl', label: `Net Kâr (${currency === 'USD' ? '$' : '₺'})` }
                 ] as { k: SortKey; label: string }[]
               ).map((s) => (
                 <button
@@ -146,7 +146,7 @@ export function FundsTab({
                   onClick={() => onSelectSort(s.k)}
                   className={`${
                     sortBy === s.k ? 'range-active' : 't-muted'
-                  } px-2.5 py-1 rounded-lg transition`}
+                  } min-h-11 px-2.5 py-1 rounded-lg transition`}
                 >
                   {s.label}
                 </button>
@@ -156,8 +156,14 @@ export function FundsTab({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5">
-        {computedFunds.map((f) => {
+      {computedFunds.length === 0 ? (
+        <div className="card p-8 text-center">
+          <h2 className="t-primary font-bold">Henüz fon kaydı yok</h2>
+          <p className="t-muted text-sm mt-1">Fon bakiyeleri Google E-Tablolarınızdaki verilerden burada görünür.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-5">
+          {computedFunds.map((f) => {
           const badgeCls =
             f.dispPnl >= 0
               ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
@@ -211,8 +217,9 @@ export function FundsTab({
               </div>
             </div>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </section>
   );
 }

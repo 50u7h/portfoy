@@ -292,6 +292,7 @@ export function TxModal({
         aria-modal="true"
         aria-labelledby="tx-modal-title"
         tabIndex={-1}
+        aria-busy={isSubmitting}
         className="card w-full max-w-md lg:max-w-lg p-5 space-y-3.5 max-h-[88vh] overflow-y-auto"
       >
         <div className="flex justify-between items-center">
@@ -308,7 +309,8 @@ export function TxModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+        <fieldset disabled={isSubmitting} className="grid grid-cols-2 gap-3 text-xs sm:text-sm min-w-0 border-0 p-0">
+          <legend className="sr-only">İşlem bilgileri</legend>
           <div>
             <label htmlFor="tx-date" className="t-muted text-xs">Tarih</label>
             <input
@@ -357,6 +359,7 @@ export function TxModal({
             <label htmlFor="tx-code" className="t-muted text-xs">Kod</label>
             <input
               id="tx-code"
+              required
               value={code}
               onChange={(e) => {
                 const val = e.target.value;
@@ -419,7 +422,9 @@ export function TxModal({
             <input
               id="tx-quantity"
               type="number"
+              min="0.00000001"
               step="any"
+              required
               value={qtyStr}
               onChange={(e) => setQtyStr(e.target.value)}
               placeholder={cash ? 'Örn. 10000' : '0'}
@@ -479,13 +484,16 @@ export function TxModal({
               <option value="__CUSTOM__">+ Yeni Kurum Yaz...</option>
             </select>
             {institution === '__CUSTOM__' && (
-              <input
-                aria-label="Yeni saklama yeri"
-                value={customInst}
-                onChange={(e) => setCustomInst(e.target.value)}
-                placeholder="Kurum adı"
-                className="ctrl-btn w-full mt-1.5 rounded-lg px-2.5 py-2 text-xs"
-              />
+              <>
+                <label htmlFor="tx-custom-institution" className="sr-only">Yeni saklama yeri</label>
+                <input
+                  id="tx-custom-institution"
+                  value={customInst}
+                  onChange={(e) => setCustomInst(e.target.value)}
+                  placeholder="Kurum adı"
+                  className="ctrl-btn w-full mt-1.5 rounded-lg px-2.5 py-2 text-xs"
+                />
+              </>
             )}
           </div>
           <div>
@@ -498,9 +506,10 @@ export function TxModal({
               className="ctrl-btn w-full mt-1 rounded-lg px-2.5 py-2.5"
             />
           </div>
-        </div>
+        </fieldset>
 
         {formError && <p className="text-xs text-rose-400 text-center" role="alert" aria-live="polite">{formError}</p>}
+        {isSubmitting && <p className="t-muted text-xs text-center" role="status" aria-live="polite">Kaydediliyor; lütfen bekleyin.</p>}
 
         <button
           type="submit"

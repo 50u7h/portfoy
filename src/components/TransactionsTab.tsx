@@ -23,10 +23,14 @@ export function TransactionsTab({
   const [classFilter, setClassFilter] = useState<string>('ALL');
   const [query, setQuery] = useState<string>('');
   const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
+  const [deleteAnnouncement, setDeleteAnnouncement] = useState('');
 
   useEffect(() => {
     if (!pendingDeleteKey) return;
-    const t = setTimeout(() => setPendingDeleteKey(null), 3000);
+    const t = setTimeout(() => {
+      setPendingDeleteKey(null);
+      setDeleteAnnouncement('Silme onayı zaman aşımına uğradı.');
+    }, 8000);
     return () => clearTimeout(t);
   }, [pendingDeleteKey]);
 
@@ -89,32 +93,50 @@ export function TransactionsTab({
     const key = t.id || String(t.rowNum);
     const isArmed = pendingDeleteKey === key;
     return (
-      <button
+      <>
+        <button
         type="button"
         aria-label={`${t.code} işlemini ${isArmed ? 'silme işlemini onayla' : 'sil'}`}
-        aria-pressed={isArmed}
         onClick={() => {
           if (isArmed) {
             setPendingDeleteKey(null);
+            setDeleteAnnouncement('Silme işlemi gönderildi.');
             onDelete(t);
           } else {
             setPendingDeleteKey(key);
+            setDeleteAnnouncement(`${t.code} kaydını silmek için Onayla düğmesine basın veya iptal edin.`);
           }
         }}
         className={
           isArmed
-            ? `min-h-10 text-xs font-bold bg-rose-600 text-white px-3 ${isDesktop ? 'py-1' : 'py-1.5'} rounded-lg shrink-0 transition animate-pulse`
+            ? `min-h-10 text-xs font-bold bg-rose-600 text-white px-3 ${isDesktop ? 'py-1' : 'py-1.5'} rounded-lg shrink-0 transition`
             : `min-h-10 text-xs text-rose-500 ${isDesktop ? 'hover:bg-rose-500/15 py-1' : 'py-1.5'} border border-rose-500/30 px-3 rounded-lg shrink-0 transition`
         }
       >
-        {isArmed ? 'Onayla?' : 'Sil'}
-      </button>
+        {isArmed ? 'Onayla' : 'Sil'}
+        </button>
+        {isArmed && (
+          <button
+            type="button"
+            onClick={() => {
+              setPendingDeleteKey(null);
+              setDeleteAnnouncement('Silme işlemi iptal edildi.');
+            }}
+            className="ctrl-btn min-h-10 text-xs px-3 rounded-lg shrink-0"
+          >
+            İptal
+          </button>
+        )}
+      </>
     );
   }
 
   return (
     <section>
       <div className="card p-4 lg:p-6 space-y-4">
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {deleteAnnouncement}
+        </p>
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
             <h2 className="t-primary text-base font-bold">İşlem &amp; Varlık Kayıtları</h2>
@@ -149,7 +171,7 @@ export function TransactionsTab({
                 type="button"
                 onClick={() => setClassFilter(f)}
                 aria-pressed={classFilter === f}
-                className={`${classFilter === f ? 'range-active' : 't-muted'} px-2.5 py-1.5 rounded-lg`}
+                className={`${classFilter === f ? 'range-active' : 't-muted'} min-h-11 px-2.5 py-1.5 rounded-lg`}
               >
                 {f === 'ALL' ? 'Tümü' : f}
               </button>
@@ -220,21 +242,24 @@ export function TransactionsTab({
           )}
         </div>
 
+        <p className="t-muted text-[11px] hidden lg:block xl:hidden">
+          Tabloyu görüntülemek için yatay kaydırın.
+        </p>
         <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="border-b b-soft t-muted text-xs uppercase">
-                <th className="py-3 px-3">Tarih</th>
-                <th className="py-3 px-3">Sınıf</th>
-                <th className="py-3 px-3">Kod</th>
-                <th className="py-3 px-3">Varlık Adı</th>
-                <th className="py-3 px-3">İşlem</th>
-                <th className="py-3 px-3 text-right">Miktar</th>
-                <th className="py-3 px-3 text-right">Birim Fiyat</th>
-                <th className="py-3 px-3 text-right">Toplam Tutar</th>
-                <th className="py-3 px-3">Saklama Yeri</th>
-                <th className="py-3 px-3">Not</th>
-                <th className="py-3 px-3 text-right">İşlem</th>
+                <th scope="col" className="py-3 px-3">Tarih</th>
+                <th scope="col" className="py-3 px-3">Sınıf</th>
+                <th scope="col" className="py-3 px-3">Kod</th>
+                <th scope="col" className="py-3 px-3">Varlık Adı</th>
+                <th scope="col" className="py-3 px-3">İşlem</th>
+                <th scope="col" className="py-3 px-3 text-right">Miktar</th>
+                <th scope="col" className="py-3 px-3 text-right">Birim Fiyat</th>
+                <th scope="col" className="py-3 px-3 text-right">Toplam Tutar</th>
+                <th scope="col" className="py-3 px-3">Saklama Yeri</th>
+                <th scope="col" className="py-3 px-3">Not</th>
+                <th scope="col" className="py-3 px-3 text-right">İşlem</th>
               </tr>
             </thead>
             <tbody className="divide-y b-soft">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CategoryScale,
   Chart,
@@ -16,7 +16,7 @@ import {
   convertPointToCurrency,
   filterHistoryByRange
 } from '../lib/analytics';
-import { formatMoney, formatSignedMoney, formatSignedPct } from '../lib/format';
+import { formatSignedMoney, formatSignedPct } from '../lib/format';
 
 Chart.register(
   LineController,
@@ -51,9 +51,9 @@ const MODE_OPTIONS: { key: ChartMode; label: string }[] = [
 ];
 
 const RANGE_OPTIONS: { key: HistoryRange; label: string }[] = [
-  { key: '1W', label: '1H' },
-  { key: '1M', label: '1A' },
-  { key: '1Y', label: '1Y' },
+  { key: '1W', label: '1 Hafta' },
+  { key: '1M', label: '1 Ay' },
+  { key: '1Y', label: '1 Yıl' },
   { key: 'ALL', label: 'Tümü' }
 ];
 
@@ -72,6 +72,7 @@ export function HistoryChart({
 }: HistoryChartProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart<'line'> | null>(null);
+  const [showDataTable, setShowDataTable] = useState(false);
 
   const filtered = useMemo(
     () => filterHistoryByRange(series, baseDate, historyRange),
@@ -79,6 +80,38 @@ export function HistoryChart({
   );
 
   const organicSeriesTry = useMemo(() => computeOrganicSeriesTry(filtered), [filtered]);
+  const accessibleRows = useMemo(
+    () =>
+      filtered.map((point, index) => {
+        const values =
+          chartMode === 'total'
+            ? [{ label: 'Toplam portföy', value: point.total }]
+            : chartMode === 'organic'
+              ? [{ label: 'Kümülatif organik kâr', value: organicSeriesTry[index] || 0 }]
+              : [
+                  { label: 'Fonlar', value: point.funds },
+                  { label: 'Altın', value: point.gold },
+                  { label: 'Döviz', value: point.fx },
+                  ...(chartMode === 'stacked' ? [{ label: 'Nakit TL', value: point.cash }] : [])
+                ];
+        return {
+          key: `${point.dt.getTime()}-${index}`,
+          date: point.label,
+          values: values.map((entry) => ({
+            label: entry.label,
+            value: convertPointToCurrency(entry.value, point.usdRate, usdRate, currency)
+          }))
+        };
+      }),
+    [filtered, chartMode, organicSeriesTry, usdRate, currency]
+  );
+
+  const chartRangeLabel: Record<HistoryRange, string> = {
+    '1W': 'son 1 hafta',
+    '1M': 'son 1 ay',
+    '1Y': 'son 1 yıl',
+    ALL: 'tüm tarihçe'
+  };
 
   const kpi = useMemo(() => {
     if (filtered.length === 0) {
@@ -342,9 +375,6 @@ export function HistoryChart({
     lines: 'Fon, Altın ve Döviz gelişim eğrilerinin karşılaştırması'
   };
 
-  // Unused import guard: formatMoney used by sibling components
-  void formatMoney;
-
   return (
     <div className="lg:col-span-7 min-w-0 card p-4 lg:p-6 flex flex-col justify-between space-y-3">
       <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 min-w-0">
@@ -353,7 +383,7 @@ export function HistoryChart({
           <p className="t-muted text-xs truncate">{subMap[chartMode]}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto xl:shrink-0">
-          <div className="inline-flex flex-wrap sm:flex-nowrap sub-box p-0.5 rounded-xl text-[11px] sm:text-xs font-semibold max-w-full">
+          <div role="group" aria-label="Grafik görünümü" className="inline-flex flex-wrap sm:flex-nowrap sub-box p-0.5 rounded-xl text-[11px] sm:text-xs font-semibold max-w-full">
             {MODE_OPTIONS.map((m) => (
               <button
                 key={m.key}
@@ -362,13 +392,13 @@ export function HistoryChart({
                 aria-pressed={chartMode === m.key}
                 className={`${
                   chartMode === m.key ? 'range-active' : 't-muted'
-                } px-2 sm:px-2.5 py-1 rounded-lg transition whitespace-nowrap`}
+                } min-h-11 px-2 sm:px-2.5 py-1 rounded-lg transition whitespace-nowrap`}
               >
                 {m.label}
               </button>
             ))}
           </div>
-          <div className="inline-flex sub-box p-0.5 rounded-xl text-[11px] sm:text-xs font-semibold">
+          <div role="group" aria-label="Grafik tarih aralığı" className="inline-flex flex-wrap sub-box p-0.5 rounded-xl text-[11px] sm:text-xs font-semibold">
             {RANGE_OPTIONS.map((r) => (
               <button
                 key={r.key}
@@ -377,7 +407,7 @@ export function HistoryChart({
                 aria-pressed={historyRange === r.key}
                 className={`${
                   historyRange === r.key ? 'range-active' : 't-muted'
-                } px-2 sm:px-2.5 py-1 rounded-lg transition`}
+                } min-h-11 px-2 sm:px-2.5 py-1 rounded-lg transition`}
               >
                 {r.label}
               </button>
@@ -387,8 +417,68 @@ export function HistoryChart({
       </div>
 
       <div className="relative h-60 lg:h-64 w-full min-w-0 overflow-hidden">
-        <canvas ref={canvasRef} role="img" aria-label="Seçilen döneme göre portföy gelişim grafiği" />
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="Seçilen döneme göre portföy gelişim grafiği"
+          aria-describedby="history-chart-summary"
+        />
+        {filtered.length === 0 && (
+          <p className="t-muted absolute inset-0 flex items-center justify-center text-sm pointer-events-none">
+            Bu aralıkta gösterilecek tarihçe verisi yok.
+          </p>
+        )}
       </div>
+      <p id="history-chart-summary" className="sr-only">
+        {filtered.length
+          ? `${chartMode === 'organic' ? 'Organik kâr' : chartMode === 'total' ? 'Portföy toplam değeri' : 'Varlık sınıfları'} grafiği, ${chartRangeLabel[historyRange]}, ${filtered.length} tarih noktası. ${filtered[0].label} ile ${filtered[filtered.length - 1].label} arası. Ayrıntılı veriler aşağıdaki tabloda.`
+          : `${chartRangeLabel[historyRange]} için grafik verisi yok.`}
+      </p>
+      <details
+        className="text-xs"
+        onToggle={(event) => setShowDataTable((event.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary className="t-secondary cursor-pointer min-h-10 inline-flex items-center underline underline-offset-2">
+          Grafik verilerini tablo olarak görüntüle
+        </summary>
+        {showDataTable && (
+          <div className="overflow-x-auto max-h-80 mt-2 rounded-xl border b-soft">
+            {accessibleRows.length ? (
+              <table className="w-full text-left border-collapse">
+                <caption className="sr-only">Grafikte gösterilen tarih ve değerler</caption>
+                <thead className="sticky top-0 sub-box">
+                  <tr className="t-muted border-b b-soft">
+                    <th scope="col" className="px-3 py-2">Tarih</th>
+                    {accessibleRows[0].values.map((entry) => (
+                      <th key={entry.label} scope="col" className="px-3 py-2 text-right whitespace-nowrap">
+                        {entry.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y b-soft">
+                  {accessibleRows.map((row) => (
+                    <tr key={row.key}>
+                      <th scope="row" className="t-secondary px-3 py-2 whitespace-nowrap font-medium">
+                        {row.date}
+                      </th>
+                      {row.values.map((entry) => (
+                        <td key={entry.label} className="t-primary px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                          {isPrivate
+                            ? '••••••'
+                            : `${entry.value < 0 ? '-' : ''}${currency === 'USD' ? '$' : '₺'}${Math.abs(entry.value).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="t-muted p-3">Bu aralık için görüntülenecek tarihçe verisi yok.</p>
+            )}
+          </div>
+        )}
+      </details>
 
       <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2.5 border-t b-soft text-center sm:text-left">
         <div className="sub-box rounded-xl px-2 sm:px-3 py-2 min-w-0">

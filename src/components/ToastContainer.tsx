@@ -16,6 +16,9 @@ export function ToastContainer({ toasts }: ToastContainerProps) {
       {toasts.map((t) => (
         <div
           key={t.id}
+          role={t.type === 'error' ? 'alert' : 'status'}
+          aria-live={t.type === 'error' ? 'assertive' : 'polite'}
+          aria-atomic="true"
           className={`toast-enter pointer-events-auto border rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-xl backdrop-blur ${
             PALETTE[t.type] || PALETTE.info
           }`}

@@ -44,19 +44,19 @@ export function AssetsTab({
     <section className="space-y-4">
       <div className="card p-3.5 lg:px-5 lg:py-3 flex flex-wrap items-center justify-between gap-2">
         <span className="t-muted text-xs font-semibold">Varlık Kartları Sıralaması:</span>
-        <div className="inline-flex sub-box p-1 rounded-xl text-xs font-bold gap-1">
+        <div role="group" aria-label="Varlık sıralama ölçütü" className="inline-flex flex-wrap sub-box p-1 rounded-xl text-xs font-bold gap-1">
           {(
             [
-              { k: 'value', label: 'Tutar (₺)' },
+              { k: 'value', label: `Tutar (${currency === 'USD' ? '$' : '₺'})` },
               { k: 'pnlPct', label: 'Getiri (%)' },
-              { k: 'pnl', label: 'Net Kâr (₺)' }
+              { k: 'pnl', label: `Net Kâr (${currency === 'USD' ? '$' : '₺'})` }
             ] as { k: SortKey; label: string }[]
           ).map((s) => (
             <button
               key={s.k}
               type="button"
               onClick={() => onSelectSort(s.k)}
-              className={`${sortBy === s.k ? 'range-active' : 't-muted'} px-3 py-1.5 rounded-lg transition`}
+              className={`${sortBy === s.k ? 'range-active' : 't-muted'} min-h-11 px-3 py-1.5 rounded-lg transition`}
             >
               {s.label}
             </button>
@@ -81,7 +81,9 @@ export function AssetsTab({
             </span>
           </div>
           <div className="divide-y b-soft">
-            {sortedFx.map((x) => {
+            {sortedFx.length === 0 ? (
+              <p className="t-muted py-4 text-sm">Henüz döviz varlığı yok.</p>
+            ) : sortedFx.map((x) => {
               const hasPnl = x.pnl !== null && x.pnl !== undefined && x.avgCost;
               const pnlCls = hasPnl ? ((x.pnl ?? 0) >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
               const costVal = hasPnl ? Number(x.totalCost) || Number(x.amount) * Number(x.avgCost) : 0;
@@ -141,7 +143,9 @@ export function AssetsTab({
             </span>
           </div>
           <div className="divide-y b-soft">
-            {sortedGold.map((g) => {
+            {sortedGold.length === 0 ? (
+              <p className="t-muted py-4 text-sm">Henüz altın varlığı yok.</p>
+            ) : sortedGold.map((g) => {
               const sharePct = goldSum > 0 ? ((g.value / goldSum) * 100).toFixed(1) : '0.0';
               const hasPnl = g.pnl !== null && g.pnl !== undefined && g.avgCost;
               const pnlCls = hasPnl ? ((g.pnl ?? 0) >= 0 ? 'text-emerald-500' : 'text-rose-500') : 't-muted';
@@ -199,7 +203,9 @@ export function AssetsTab({
             </span>
           </div>
           <div className="divide-y b-soft">
-            {sortedCash.map((c) => (
+            {sortedCash.length === 0 ? (
+              <p className="t-muted py-4 text-sm">Henüz nakit bakiyesi yok.</p>
+            ) : sortedCash.map((c) => (
               <div key={c.institution} className="py-3.5 flex justify-between items-center">
                 <span className="t-secondary font-medium text-sm">{c.institution}</span>
                 <span className="t-primary font-bold text-sm tabular-nums">
