@@ -109,6 +109,8 @@ test('işlem doğrulaması geçersiz sınıf/tür/miktarı reddeder', () => {
   assert.throws(() => context.validateTransactionInput_({ ...base, date: '1990-01-01' }), /INVALID_DATE/);
   assert.throws(() => context.validateTransactionInput_({ ...base, date: '' }), /INVALID_DATE/);
   assert.throws(() => context.validateTransactionInput_({ ...base, date: '2026-02-30' }), /INVALID_DATE/);
+  assert.throws(() => context.validateTransactionInput_({ ...base, date: 'not-a-date' }), /INVALID_DATE/);
+  assert.throws(() => context.validateTransactionInput_({ ...base, date: '2099-01-01' }), /INVALID_DATE/);
   assert.throws(() => context.validateTransactionInput_({ ...base, date: '09.12.2026' }), /INVALID_DATE/);
   assert.throws(() => context.validateTransactionInput_({ ...base, assetClass: 'Nakit TL', type: 'Satış' }), /INVALID_TX_TYPE/);
 });
@@ -477,8 +479,13 @@ function snapshotDecision(overrides) {
   return context.shouldWriteHistorySnapshot_({ ...snapshotBase, ...overrides });
 }
 
-test('snapshot: günün ilk kaydı her zaman yazılır', () => {
-  assert.equal(snapshotDecision({ isFirstRecordToday: true, isWeekend: true, elapsedMinutes: 1 }), true);
+test('snapshot: hafta içi günün ilk kaydı yazılır', () => {
+  assert.equal(snapshotDecision({ isFirstRecordToday: true, isWeekend: false, elapsedMinutes: 1 }), true);
+});
+
+test('snapshot: hafta sonu ilk kaydı yalnızca elle tetiklenirse yazılır', () => {
+  assert.equal(snapshotDecision({ isFirstRecordToday: true, isWeekend: true, elapsedMinutes: 1 }), false);
+  assert.equal(snapshotDecision({ isFirstRecordToday: true, isWeekend: true, forceManual: true }), true);
 });
 
 test('snapshot: hafta sonu ilk kayıttan sonra yazılmaz', () => {
