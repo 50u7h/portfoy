@@ -494,17 +494,20 @@ export function findBaselineFundRecord(
   const info = analysis.baselines[period];
   if (!info) return null;
 
-  const targetDt = info.pt.dt;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
   const validPoints = series.filter((p) => p.fundMap && Object.keys(p.fundMap).length > 0);
   if (validPoints.length === 0) return null;
 
   for (let i = validPoints.length - 1; i >= 0; i--) {
-    if (validPoints[i].dt <= targetDt) return validPoints[i];
+    const match =
+      period === 'daily'
+        ? validPoints[i].dt < startOfToday
+        : validPoints[i].dt <= info.pt.dt;
+    if (match) return validPoints[i];
   }
 
   if (period === 'daily') {
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
     const todayFirst = validPoints.find((p) => p.dt >= startOfToday);
     if (todayFirst) return todayFirst;
   }
